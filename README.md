@@ -23,7 +23,7 @@ coolant teal, Archivo with narrow readouts and headings, status lamps, low-radiu
 | `ui-chip`, `--ok`/`--warn`/`--bad`/`--unknown`, `--live` | A status lamp: dot plus word. `--live` for something running now. |
 | `ui-btn`, `--primary`/`--ghost`/`--danger` | Buttons; one primary per panel. |
 | `ui-field` | Text input; `aria-invalid="true"` and `disabled` are styled. |
-| `ui-meter` | Progress: `<span class="ui-meter"><i style="width:42%"></i></span>`. |
+| `ui-meter` | Progress or a level. Draw it with `ApplianceNeeds.meter({value, max, label, text, kind})` (2.39): it keeps the role, name, range and width in agreement and draws nothing when the reading is unknown. By hand: `<span class="ui-meter" role="meter" aria-label="…" …><i style="width:42%"></i></span>`. |
 | `ui-row` | A list row; its last child sits at the end. |
 | `ui-notice`, `--bad`/`--warn` | An error or warning, said where it happened. |
 | `ui-skeleton` | A loading placeholder. |
@@ -310,6 +310,7 @@ Pi Hub amendment A35. `ApplianceNeeds.renderDecisions` draws `choice`, `text`, `
 is a list) and `yesno`; any other kind is drawn disabled with its reason. `ApplianceNeeds.provenance(level, {when,
 source})` returns one `ui-prov` label saying where a fact came from: `live`, `reported`, `checked`, `imported`, `owner`
 or `unavailable` (A35 §7.1; DESIGN.md "Honest states"). Only `live` draws a lamp.
+`ApplianceNeeds.meter({value, max = 100, label, text, kind})` (2.39) returns one `ui-meter` span, or `null`. `kind` is `"gauge"` (role `meter`, the default: a quantity in a range, such as steps done) or `"progress"` (role `progressbar`: a task moving to its end, such as an upload). `value` is held to 0 to `max`; the width has one decimal; `text` is `aria-valuetext`. A `value` or `max` that is not a finite number, a `max` of 0 or less, an empty `label` or an unknown `kind` returns `null`: say what is unknown in words, never draw an empty or full bar. No figure is written inside the bar.
 
 Since 2.35 the recommended answer of a `choice` or `yesno` row is a neutral button with "(Recommended)" in words, not an
 accent-filled one; only a `text` or `multi` row's Send is `ui-btn--primary`. A button doing work takes
