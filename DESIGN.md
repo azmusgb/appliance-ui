@@ -108,6 +108,12 @@ literals check", says how to run it.
 - **Spacing:** the eight steps `--ui-s-1` to `--ui-s-8` (4, 8, 12, 16, 24, 32, 48, 64 px on a 360 px window, growing
   with the type). Related things are close (`s-1`, `s-2`), groups are separated (`s-4`, `s-5`), and sections are
   separated more (`s-6` and up). `--ui-space` (the 4 px unit) stays for the kit's own `calc()`; a screen uses a step.
+  A value between two steps (20 px, `1.25rem`) is snapped to the nearer step, never given a token of its own; there is no
+  step between `s-4` and `s-5`. An `em` or `rem` spacing is replaced by the step, outside the wall board.
+- **Tints:** a screen draws a translucent fill, border or edge as
+  `color-mix(in srgb, var(--ui-text) N%, transparent)` (or another kit colour for N), never as `rgb(0 0 0 / N)` or
+  `rgba(255, 255, 255, N)`. The kit has no tint tokens. A tint carrying text needs its pairing measured, as the contrast
+  rule below says.
 - **Radii:**
   - `r2` (6) for the faceplate and panels
   - `r3` (9) for controls
