@@ -59,6 +59,18 @@ Not proposed: a new colour for weather or status. Pi Hub's weather colours (`.wx
 the other off-palette hex (68 outside fallbacks, not yet listed site by site) are for the owner to rule on when that list
 exists.
 
+## Corrections found while starting the work (28 November, later)
+
+- Proposal 1 overstates the gap. `check/literals.mjs` already fails on a fall as well as a rise ("a fall must be written
+  back", exit 1), so the ratchet does go down once someone migrates. What is missing is a report of the trend and an owner
+  for the work, not a stricter check.
+- Proposal 3 and 4 need more than an allow file. `--allow` exempts whole files and custom property names only
+  (`check/literals.mjs:8-9, 193-198`). Pi Hub's wall board is a set of selectors inside the mixed `home.css`, and Local
+  AI's city drawing is lines 1164 to 2140 inside the mixed `ui.js`. Neither can be exempted without either moving it into
+  its own file (an app task, no visual change) or adding a range or selector marker to the check (a kit change).
+  Recommended: move it into its own file.
+- The tint rule, applied to text on a tint, needs the contrast numbers `DESIGN.md` already requires for a new pairing.
+
 ## Decisions for the owner
 
 1. Snap off-scale spacing to the nearest step, or add a 20 px step? Recommended: snap.
