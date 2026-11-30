@@ -20,6 +20,10 @@
 //            the hub none), newest? (the newest paper's title), pc? ("asleep", said when Paperless doesn't answer) } }
 //        | { page: "lists", label, reading: { state, as_of?, source? ("Pi Hub"), unanswered?, buy and todo (the open items on the
 //            shopping and to-do lists; anything but whole numbers means they couldn't be read), next_due? (ms, the next reminder) } }
+//        | { page: "drives", label, reading: { state, as_of?, source?, unanswered?, drives (how many are connected), failing, wearing
+//            and unreported (how many of those report failing, report wear, or report no health; all four must be whole numbers),
+//            movies_drive? (false when it isn't among them), copy? ("ok" | "running" | "out_of_date" | "skipped" | "failed" | "never"),
+//            copy_at? (ms, the last good copy) } }
 //   reading: { state: "live"|"stale"|"unavailable"|"unknown"|"loading", as_of? (ms), source?, name? ("X2D"),
 //     status?: "printing"|"paused"|"finished"|"failed"|"idle", percent?, job?, left_min?, done_at? (ms), finished_at? (ms),
 //     plate_ask?, unanswered? (for "unavailable" only: the short name of what didn't answer when that isn't the
@@ -81,6 +85,15 @@
     // Lists (2.41.0). What there is to buy and to do; notes are not counted.
     lists_unreadable: "Couldn't read the lists.", lists_both: '{things} to buy, {n} to do.', lists_buy: '{things} to buy.', lists_todo: '{things} to do.',
     lists_none: 'Nothing to buy or do.', lists_reminder: 'The next reminder is at {time}.', thing_one: 'One thing', thing_many: '{N} things', lists_name: 'lists',
+    // Drives (2.41.0). The worst thing about the drives, then a missing movies drive, then the copy from the PC.
+    drives_unreadable: "Couldn't read the drives.", drives_none: 'No drives are connected.',
+    drives_failing_one: 'One drive is failing.', drives_failing_many: '{N} drives are failing.',
+    drives_wearing_one: 'One drive is wearing out.', drives_wearing_many: '{N} drives are wearing out.',
+    drives_connected_one: 'One drive is connected.', drives_connected_many: '{N} drives are connected.',
+    drives_healthy_one: 'One drive is healthy.', drives_healthy_many: '{N} drives are healthy.', drives_no_movies: "The movies drive isn't among them.",
+    copy_failed: 'The copy from the PC stopped.', copy_running: 'The copy from the PC is running.', copy_out_of_date: 'The copy from the PC is out of date.',
+    copy_skipped: 'The last copy from the PC was skipped.', copy_never: 'Nothing has been copied from the PC yet.',
+    copy_at: 'The last copy finished at {time}.', copy_ok: 'The copy from the PC is up to date.', drives_name: 'drives',
     home_printing_eta: 'The {name} is {p}% through its print, done about {time}.', home_printing: 'The {name} is {p}% through its print.',
   });
   // What a status was, for a stale reading.
@@ -345,8 +358,30 @@
     return pair(first, at ? fill('lists_reminder', { time: at }) : '');
   }
 
+  // The states of the nightly copy from the PC, and what each one says.
+  const COPY = Object.freeze({ failed: 'copy_failed', running: 'copy_running', out_of_date: 'copy_out_of_date', skipped: 'copy_skipped', never: 'copy_never', ok: 'copy_ok' });
+
+  // Drives: the worst thing about the connected drives. A drive that reports no health is "connected", never "healthy".
+  function drives(reading, o) {
+    const r = reading && typeof reading === 'object' ? reading : {};
+    const said = quiet(r, o, plural(PHRASES.drives_name));
+    if (said) return said;
+    const n = whole(r.drives), failing = whole(r.failing), wearing = whole(r.wearing), unreported = whole(r.unreported);
+    // A count that could not be read is never "healthy" or "none".
+    if (n == null || failing == null || wearing == null || unreported == null) return [PHRASES.drives_unreadable];
+    const first = !n ? PHRASES.drives_none
+      : failing ? oneOrMany(failing, 'drives_failing_one', 'drives_failing_many')
+      : wearing ? oneOrMany(wearing, 'drives_wearing_one', 'drives_wearing_many')
+      : unreported ? oneOrMany(n, 'drives_connected_one', 'drives_connected_many')
+      : oneOrMany(n, 'drives_healthy_one', 'drives_healthy_many');
+    if (n && r.movies_drive === false) return pair(first, PHRASES.drives_no_movies);
+    if (typeof r.copy !== 'string' || !Object.hasOwn(COPY, r.copy)) return [first];
+    const at = r.copy === 'ok' ? earlierToday(o, r.copy_at) : '';
+    return pair(first, at ? fill('copy_at', { time: at }) : PHRASES[COPY[r.copy]]);
+  }
+
   // The pages whose input is { page, label, reading } and whose reading may be loading (2.41.0 on).
-  const READINGS = Object.freeze({ movies, papers, lists });
+  const READINGS = Object.freeze({ movies, papers, lists, drives });
 
   function home(i, o) {
     const asks = whole(i.asks);
