@@ -110,7 +110,7 @@ test('empty input never throws: an unknown page is empty, a printer with no read
 });
 
 test('every sentence is at most 60 characters, and the same input gives the same string', () => {
-  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures], [M, moviesFixtures], [A, papersFixtures]]) for (const f of list) {
+  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures], [M, moviesFixtures], [A, papersFixtures], [T, listsFixtures]]) for (const f of list) {
     const a = say(f), b = say(f);
     assert.deepEqual(a, b);
     assert.ok(a.length <= 2, JSON.stringify(a));
@@ -125,7 +125,7 @@ test('count and duration', () => {
 
 test('PHRASES is frozen and every sentence template ends in a full stop', () => {
   assert.ok(Object.isFrozen(PHRASES));
-  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name', 'title_generic', 'plex_name', 'paperless_name'].includes(k)) assert.ok(v.endsWith('.'), k);
+  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name', 'title_generic', 'plex_name', 'paperless_name', 'thing_one', 'thing_many', 'lists_name'].includes(k)) assert.ok(v.endsWith('.'), k);
 });
 
 // ---- Print lab (kit-owed K3a; plan 2026-11-30-k3a-workshop-sentences) ----
@@ -334,6 +334,45 @@ test('papers: stale, unavailable, unknown, loading', () => {
   assert.deepEqual(A({ state: 'unavailable', unanswered: 'Pi Hub', pc: 'asleep' }), ["Pi Hub isn't answering.", "Paperless wasn't read."]);
   for (const reading of [{ state: 'unknown' }, undefined, {}, 'live']) assert.deepEqual(A(reading), ["Paperless hasn't reported yet."]);
   assert.deepEqual(compose({ page: 'papers', label: 'Papers', reading: { state: 'loading' } }), { label: 'Papers', sentences: [], loading: true });
+});
+
+// ---- Lists (kit-owed K3b; plan 2026-11-30-k3b-household-sentences) ----
+const T = (reading, o = {}) => compose({ page: 'lists', label: 'Lists', reading }, { now, clock, ago, ...o }).sentences;
+const listsFixtures = [
+  { state: 'live', buy: 12, todo: 3 }, { state: 'live', buy: 4000, todo: 4000, next_due: now + 600000 }, { state: 'live', buy: 1, todo: 0 }, { state: 'live', buy: 0, todo: 1 },
+  { state: 'live', buy: 0, todo: 0, next_due: now + 600000 }, { state: 'live', buy: NaN, todo: 1 }, { state: 'stale', buy: 1, todo: 1, as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'stale' }, { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('lists: what there is to buy and to do', () => {
+  assert.deepEqual(T({ state: 'live', buy: 12, todo: 3 }), ['Twelve things to buy, three to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 1, todo: 1 }), ['One thing to buy, one to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 13, todo: 14 }), ['13 things to buy, 14 to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 2, todo: 0 }), ['Two things to buy.']);
+  assert.deepEqual(T({ state: 'live', buy: 1, todo: 0 }), ['One thing to buy.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 1 }), ['One thing to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 5 }), ['Five things to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 0 }), ['Nothing to buy or do.']);
+});
+test('lists: a count that could not be read is never "nothing"', () => {
+  for (const bad of ['2', NaN, -1, 1.5, null, undefined]) {
+    assert.deepEqual(T({ state: 'live', buy: bad, todo: 0 }), ["Couldn't read the lists."]);
+    assert.deepEqual(T({ state: 'live', buy: 0, todo: bad }), ["Couldn't read the lists."]);
+  }
+});
+test('lists: the next reminder is said only when it is later today', () => {
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 1, next_due: now + 600000 }), ['One thing to do.', 'The next reminder is at 04:16.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 0, next_due: now + 600000 }), ['Nothing to buy or do.', 'The next reminder is at 04:16.']);
+  for (const next_due of [now + 3 * 86400000, now - 600000, now, NaN, '1', null, undefined])
+    assert.deepEqual(T({ state: 'live', buy: 0, todo: 1, next_due }), ['One thing to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 1, next_due: now + 600000 }, { now: undefined }), ['One thing to do.']);
+});
+test('lists: stale, unavailable, unknown, loading', () => {
+  assert.deepEqual(T({ state: 'stale', buy: 12, todo: 3, as_of: now - 720000, source: 'Pi Hub' }), ['The lists were last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(T({ state: 'unavailable', buy: 12, todo: 3 }), ["The lists aren't answering."]);
+  assert.deepEqual(T({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The lists weren't read."]);
+  for (const reading of [{ state: 'unknown', buy: 1, todo: 1 }, undefined, {}, 'live']) assert.deepEqual(T(reading), ["The lists haven't reported yet."]);
+  assert.deepEqual(compose({ page: 'lists', label: 'Lists', reading: { state: 'loading' } }), { label: 'Lists', sentences: [], loading: true });
 });
 
 // ---- Home (spec S2; Pi Hub A36 D7, A33) ----

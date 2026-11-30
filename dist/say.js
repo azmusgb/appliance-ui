@@ -19,6 +19,8 @@
 //            anything but a whole number means it couldn't be read), title? and device? (of the first one), movies? (on the Pi) } }
 //        | { page: "papers", label, reading: { state, as_of?, source? ("Paperless"), unanswered?, papers? (0 when Paperless shows
 //            the hub none), newest? (the newest paper's title), pc? ("asleep", said when Paperless doesn't answer) } }
+//        | { page: "lists", label, reading: { state, as_of?, source? ("Pi Hub"), unanswered?, buy and todo (the open items on the
+//            shopping and to-do lists; anything but whole numbers means they couldn't be read), next_due? (ms, the next reminder) } }
 //   reading: { state: "live"|"stale"|"unavailable"|"unknown"|"loading", as_of? (ms), source?, name? ("X2D"),
 //     status?: "printing"|"paused"|"finished"|"failed"|"idle", percent?, job?, left_min?, done_at? (ms), finished_at? (ms),
 //     plate_ask?, unanswered? (for "unavailable" only: the short name of what didn't answer when that isn't the
@@ -77,6 +79,9 @@
     // Papers (2.41.0). Whether Paperless answers, and the newest paper.
     papers_live: 'Paperless is answering.', papers_newest: 'The newest paper is {title}.', papers_empty: 'Paperless shows the hub no papers.',
     pc_asleep: 'The PC is asleep.', paperless_name: 'Paperless',
+    // Lists (2.41.0). What there is to buy and to do; notes are not counted.
+    lists_unreadable: "Couldn't read the lists.", lists_both: '{things} to buy, {n} to do.', lists_buy: '{things} to buy.', lists_todo: '{things} to do.',
+    lists_none: 'Nothing to buy or do.', lists_reminder: 'The next reminder is at {time}.', thing_one: 'One thing', thing_many: '{N} things', lists_name: 'lists',
     home_printing_eta: 'The {name} is {p}% through its print, done about {time}.', home_printing: 'The {name} is {p}% through its print.',
   });
   // What a status was, for a stale reading.
@@ -326,8 +331,23 @@
     return pair(PHRASES.papers_live, newest ? fill('papers_newest', { title: newest }) : '');
   }
 
+  // Lists: the open items to buy and to do, and the next reminder when it is later today.
+  function lists(reading, o) {
+    const r = reading && typeof reading === 'object' ? reading : {};
+    const said = quiet(r, o, plural(PHRASES.lists_name));
+    if (said) return said;
+    const buy = whole(r.buy), todo = whole(r.todo);
+    // A count that could not be read is never "nothing".
+    if (buy == null || todo == null) return [PHRASES.lists_unreadable];
+    const things = n => oneOrMany(n, 'thing_one', 'thing_many');
+    const first = buy && todo ? fill('lists_both', { things: things(buy), n: count(todo).toLowerCase() })
+      : buy ? fill('lists_buy', { things: things(buy) }) : todo ? fill('lists_todo', { things: things(todo) }) : PHRASES.lists_none;
+    const at = laterToday(o, r.next_due);
+    return pair(first, at ? fill('lists_reminder', { time: at }) : '');
+  }
+
   // The pages whose input is { page, label, reading } and whose reading may be loading (2.41.0 on).
-  const READINGS = Object.freeze({ movies, papers });
+  const READINGS = Object.freeze({ movies, papers, lists });
 
   function home(i, o) {
     const asks = whole(i.asks);
