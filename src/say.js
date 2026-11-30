@@ -6,6 +6,10 @@
 //   input: { page: "printer", label, reading }
 //        | { page: "home", label, loading? (true before the first read), asks (a whole number; anything else means the list couldn't be read), unread?: string[],
 //            decisions?, conditions?: { tone: "bad"|"warn", title }[], printer?: reading }
+//        | { page: "lab", label, reading: { state, as_of?, source? ("The Mac"), unanswered?, asks (the lab asks the page drew under
+//            "Needs you here"; anything but a whole number means they couldn't be read), printing? (the id of the experiment on
+//            the printer), under_way? (how many experiments are printing, ready, awaiting approval, approved or built),
+//            questions? (how many questions are open) } }
 //   reading: { state: "live"|"stale"|"unavailable"|"unknown"|"loading", as_of? (ms), source?, name? ("X2D"),
 //     status?: "printing"|"paused"|"finished"|"failed"|"idle", percent?, job?, left_min?, done_at? (ms), finished_at? (ms),
 //     plate_ask?, unanswered? (for "unavailable" only: the short name of what didn't answer when that isn't the
@@ -34,6 +38,15 @@
     asks_one: 'One thing needs you.', asks_many: '{N} things need you.', asks_unreadable: "Couldn't read what needs you.",
     decisions_one: 'One decision is waiting.', decisions_many: '{N} decisions are waiting.',
     not_read: "{name} wasn't read.",
+    // Print lab (2.40.0). What the lab needs first, then what is on the printer, then what is under way.
+    lab_asks_unreadable: "Couldn't read what the lab needs.", lab_asks_one: 'One experiment needs you.', lab_asks_many: '{N} experiments need you.',
+    lab_printing: '{id} is on the printer.', lab_under_way_one: 'One experiment is under way.', lab_under_way_many: '{N} experiments are under way.',
+    lab_none: 'No experiment is under way.', lab_quiet: 'Nothing in the lab needs you.',
+    lab_question_one: 'One question is open.', lab_question_many: '{N} questions are open.',
+    lab_was_asks_one: 'One experiment needed you {age}.', lab_was_asks_many: '{N} experiments needed you {age}.',
+    lab_was_printing: '{id} was on the printer {age}.', lab_was_under_way_one: 'One experiment was under way {age}.',
+    lab_was_under_way_many: '{N} experiments were under way {age}.', lab_was_none: 'No experiment was under way {age}.',
+    lab_was_read: 'The lab was last read {age}.', experiment_generic: 'An experiment', lab_name: 'lab',
     home_printing_eta: 'The {name} is {p}% through its print, done about {time}.', home_printing: 'The {name} is {p}% through its print.',
   });
   // What a status was, for a stale reading.
@@ -92,16 +105,19 @@
     return typeof said === 'string' && said.trim() ? said.trim() : PHRASES.age_unknown;
   }
 
+  // An unavailable reading. What didn't answer, when the caller knows it wasn't the thing itself (the hub failed, so the
+  // thing was never asked): then that is named and the thing "wasn't read". A name too long to keep the sentence short is
+  // no name: the plain words are said instead.
+  function silent(r, plain, notRead) {
+    const who = text(r.unanswered);
+    return who && who.length <= NAME_MAX ? [fill('unanswered', { who }), notRead] : [plain];
+  }
+
   // The printer's sentences. The first always exists and names the printer; the second is said only when it fits.
   function printer(reading, o) {
     const r = reading && typeof reading === 'object' ? reading : {};
     const name = nameOf(r);
-    if (r.state === 'unavailable') {
-      // What didn't answer, when the caller knows it wasn't the printer (the hub itself failed, so the printer was never
-      // asked). A name too long to keep the sentence short is no name: the unnamed words are said instead.
-      const who = text(r.unanswered);
-      return who && who.length <= NAME_MAX ? [fill('unanswered', { who }), fill('printer_not_read', { name })] : [fill('unavailable', { name })];
-    }
+    if (r.state === 'unavailable') return silent(r, fill('unavailable', { name }), fill('printer_not_read', { name }));
     const status = Object.hasOwn(WAS, r.status) ? r.status : null;
     if ((r.state !== 'live' && r.state !== 'stale') || !status) return [fill('unknown', { name })];
     const p = percentOf(r.percent), job = text(r.job), generic = PHRASES.job_generic;
@@ -115,8 +131,7 @@
       first = status === 'printing' && p != null
         ? firstFit(...ages.flatMap(age => jobs('stale_printing', { name, p, age })))
         : firstFit(...ages.map(age => fill('stale_other', { name, word: WAS[status], age })));
-      const source = text(r.source), since = earlierToday(o, r.as_of);
-      if (source && since) second.push(fill('stale_source', { source, time: since }));
+      second.push(staleSource(r, o));
     } else if (status === 'printing') {
       first = firstFit(...(p != null ? jobs('printing', { name, p }) : jobs('printing_nop', { name })));
       const left = duration(r.left_min), done = stillToCome(o, r.done_at);
@@ -144,6 +159,48 @@
   // A whole number of things, zero included, or null: a count that can't be read is never "nothing".
   const whole = v => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
   const sentence = title => (/[.!?…]$/.test(title) ? title : title + '.');
+
+  // "One …" or "{N} …" for a count of at least one.
+  const oneOrMany = (n, one, many, vals = {}) => (n === 1 ? fill(one, vals) : fill(many, { ...vals, N: count(n) }));
+  // The source's second sentence for a stale reading: said only when the source is named and it last answered earlier today.
+  function staleSource(r, o) {
+    const source = text(r.source), since = earlierToday(o, r.as_of);
+    return source && since ? fill('stale_source', { source, time: since }) : '';
+  }
+
+  // The Print lab's sentences: what the lab needs from the owner, else what is on the printer, else what is under way.
+  function lab(reading, o) {
+    const r = reading && typeof reading === 'object' ? reading : {};
+    const name = PHRASES.lab_name;
+    if (r.state === 'unavailable') return silent(r, fill('unavailable', { name }), fill('printer_not_read', { name }));
+    if (r.state !== 'live' && r.state !== 'stale') return [fill('unknown', { name })];
+    const asks = whole(r.asks), under = whole(r.under_way);
+    // The experiment's id when it is short enough to say; one that is blank or not text means no print is known.
+    const said = text(r.printing), id = !said ? '' : said.length <= NAME_MAX ? said : PHRASES.experiment_generic;
+    let first = '', second = '';
+    if (r.state === 'stale') {
+      const was = age => (asks == null ? fill('lab_was_read', { age })
+        : asks > 0 ? oneOrMany(asks, 'lab_was_asks_one', 'lab_was_asks_many', { age })
+        : id ? fill('lab_was_printing', { id, age })
+        : under == null ? fill('lab_was_read', { age })
+        : under > 0 ? oneOrMany(under, 'lab_was_under_way_one', 'lab_was_under_way_many', { age })
+        : fill('lab_was_none', { age }));
+      first = firstFit(was(ageOf(o, r.as_of)), was(PHRASES.age_unknown));
+      second = staleSource(r, o);
+    } else {
+      // A count that could not be read is never "none".
+      if (asks == null) return [PHRASES.lab_asks_unreadable];
+      const q = whole(r.questions), questions = q > 0 ? oneOrMany(q, 'lab_question_one', 'lab_question_many') : '';
+      const printing = id ? fill('lab_printing', { id }) : '';
+      if (asks > 0) { first = oneOrMany(asks, 'lab_asks_one', 'lab_asks_many'); second = firstFit(printing, questions); }
+      else {
+        first = printing || (under == null ? PHRASES.lab_quiet : under > 0 ? oneOrMany(under, 'lab_under_way_one', 'lab_under_way_many') : PHRASES.lab_none);
+        second = questions;
+      }
+    }
+    if (!fits(first)) return [fill('unknown', { name })];
+    return fits(second) ? [first, second] : [first];
+  }
 
   function home(i, o) {
     const asks = whole(i.asks);
@@ -183,6 +240,10 @@
     if (i.page === 'printer') {
       if (i.reading && i.reading.state === 'loading') return { label, sentences: [], loading: true };
       return { label, sentences: printer(i.reading, o), loading: false };
+    }
+    if (i.page === 'lab') {
+      if (i.reading && i.reading.state === 'loading') return { label, sentences: [], loading: true };
+      return { label, sentences: lab(i.reading, o), loading: false };
     }
     if (i.page === 'home') {
       if (i.loading === true) return { label, sentences: [], loading: true };

@@ -110,11 +110,11 @@ test('empty input never throws: an unknown page is empty, a printer with no read
 });
 
 test('every sentence is at most 60 characters, and the same input gives the same string', () => {
-  for (const f of fixtures) {
-    const a = P(f), b = P(f);
+  for (const [say, list] of [[P, fixtures], [L, labFixtures]]) for (const f of list) {
+    const a = say(f), b = say(f);
     assert.deepEqual(a, b);
     assert.ok(a.length <= 2, JSON.stringify(a));
-    for (const s of a) assert.ok(s.length <= 60, `${s.length}: ${s}`);
+    for (const s of a) assert.ok(s.length >= 1 && s.length <= 60, `${s.length}: ${s}`);
   }
 });
 
@@ -125,7 +125,66 @@ test('count and duration', () => {
 
 test('PHRASES is frozen and every sentence template ends in a full stop', () => {
   assert.ok(Object.isFrozen(PHRASES));
-  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment'].includes(k)) assert.ok(v.endsWith('.'), k);
+  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name'].includes(k)) assert.ok(v.endsWith('.'), k);
+});
+
+// ---- Print lab (kit-owed K3a; plan 2026-11-30-k3a-workshop-sentences) ----
+const L = (reading, o = {}) => compose({ page: 'lab', label: 'Print lab', reading }, { now, clock, ago, ...o }).sentences;
+const staleLab = { state: 'stale', as_of: now - 720000, source: 'The Mac' };
+const labFixtures = [
+  { state: 'live', asks: 1, printing: 'E-028', questions: 2 }, { state: 'live', asks: 3, questions: 1 }, { state: 'live', asks: 13 },
+  { state: 'live', asks: 0, printing: 'E-028', questions: 2 }, { state: 'live', asks: 0, under_way: 1 }, { state: 'live', asks: 0, under_way: 4 },
+  { state: 'live', asks: 0, under_way: 0, questions: 40 }, { state: 'live', asks: 'x' }, { state: 'live', asks: 0 },
+  { state: 'live', asks: 4000, printing: 'E-028-ANCHOR-RETEST-LONG', questions: 4000 },
+  { ...staleLab, asks: 1 }, { ...staleLab, asks: 4000 }, { ...staleLab, asks: 0, printing: 'E-028-ANCHOR-RETEST-LONG' },
+  { ...staleLab, asks: 0, under_way: 4000 }, { ...staleLab, asks: 0, under_way: 0 }, { ...staleLab, asks: NaN },
+  { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('lab: asks first, then the printer, then what is under way', () => {
+  assert.deepEqual(L({ state: 'live', asks: 1, printing: 'E-028', questions: 2 }), ['One experiment needs you.', 'E-028 is on the printer.']);
+  assert.deepEqual(L({ state: 'live', asks: 3, questions: 1 }), ['Three experiments need you.', 'One question is open.']);
+  assert.deepEqual(L({ state: 'live', asks: 13 }), ['13 experiments need you.']);
+  assert.deepEqual(L({ state: 'live', asks: 0, printing: 'E-028', questions: 2 }), ['E-028 is on the printer.', 'Two questions are open.']);
+  assert.deepEqual(L({ state: 'live', asks: 0, under_way: 1 }), ['One experiment is under way.']);
+  assert.deepEqual(L({ state: 'live', asks: 0, under_way: 4 }), ['Four experiments are under way.']);
+  assert.deepEqual(L({ state: 'live', asks: 0, under_way: 0 }), ['No experiment is under way.']);
+});
+test('lab: a count that could not be read is never "none"', () => {
+  for (const asks of ['2', NaN, -1, 1.5, undefined, null])
+    assert.deepEqual(L({ state: 'live', asks, under_way: 0 }), ["Couldn't read what the lab needs."]);
+  for (const under_way of ['2', NaN, -1, undefined])
+    assert.deepEqual(L({ state: 'live', asks: 0, under_way }), ['Nothing in the lab needs you.']);
+  for (const questions of ['2', NaN, 0, -1, undefined])
+    assert.deepEqual(L({ state: 'live', asks: 0, under_way: 0, questions }), ['No experiment is under way.']);
+});
+test('lab: an id that will not fit is "An experiment"; one that is blank or not text is no print', () => {
+  assert.deepEqual(L({ state: 'live', asks: 0, printing: 'E-028-ANCHOR-RETEST-LONG' }), ['An experiment is on the printer.']);
+  assert.deepEqual(L({ state: 'stale', asks: 0, printing: 'E-028-ANCHOR-RETEST-LONG' }), ['An experiment was on the printer earlier.']);
+  for (const printing of ['', '   ', undefined, null, 42, {}])
+    assert.deepEqual(L({ state: 'live', asks: 0, under_way: 0, printing }), ['No experiment is under way.']);
+});
+test('lab: stale is past tense with its age and names the Mac', () => {
+  const s = staleLab;
+  assert.deepEqual(L({ ...s, asks: 1 }), ['One experiment needed you 12 min ago.', "The Mac hasn't answered since 03:54."]);
+  assert.equal(L({ ...s, asks: 2 })[0], 'Two experiments needed you 12 min ago.');
+  assert.equal(L({ ...s, asks: 0, printing: 'E-028' })[0], 'E-028 was on the printer 12 min ago.');
+  assert.equal(L({ ...s, asks: 0, under_way: 1 })[0], 'One experiment was under way 12 min ago.');
+  assert.equal(L({ ...s, asks: 0, under_way: 12 })[0], 'Twelve experiments were under way 12 min ago.');
+  assert.equal(L({ ...s, asks: 0, under_way: 0 })[0], 'No experiment was under way 12 min ago.');
+  assert.equal(L({ ...s, asks: NaN })[0], 'The lab was last read 12 min ago.');
+  assert.equal(L({ ...s, asks: 0 })[0], 'The lab was last read 12 min ago.');
+  assert.deepEqual(L({ state: 'stale', asks: 1, as_of: now + 60000 }), ['One experiment needed you earlier.']);
+  assert.deepEqual(L({ state: 'stale', asks: 1, as_of: now - 720000 }, { now: undefined }), ['One experiment needed you earlier.']);
+  assert.deepEqual(L({ state: 'stale', asks: 1, as_of: now - 3 * 86400000, source: 'The Mac' }, { ago: () => '3 days ago' }), ['One experiment needed you 3 days ago.']);
+});
+test('lab: unavailable, unknown, loading', () => {
+  assert.deepEqual(L({ state: 'unavailable', asks: 1 }), ["The lab isn't answering."]);
+  assert.deepEqual(L({ state: 'unavailable', unanswered: 'Pi Hub', asks: 1 }), ["Pi Hub isn't answering.", "The lab wasn't read."]);
+  assert.deepEqual(L({ state: 'unavailable', unanswered: 'A source with a very long name' }), ["The lab isn't answering."]);
+  assert.deepEqual(L({ state: 'unknown', asks: 1 }), ["The lab hasn't reported yet."]);
+  for (const reading of [undefined, null, {}, { state: 'fine', asks: 1 }, 'live']) assert.deepEqual(L(reading), ["The lab hasn't reported yet."]);
+  assert.deepEqual(compose({ page: 'lab', label: 'Print lab', reading: { state: 'loading' } }), { label: 'Print lab', sentences: [], loading: true });
 });
 
 // ---- Home (spec S2; Pi Hub A36 D7, A33) ----
