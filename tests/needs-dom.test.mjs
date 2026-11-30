@@ -425,3 +425,28 @@ test('2.34.0: ui-need is a row with a 3px left bar, no box fill or radius; more 
   assert.equal(r.huHref, 'http://10.0.0.80/weather');
   await page.close();
 });
+
+// Found by Pi Hub's width sweep (30 Nov 2026): "Details" is about 40 px of text, and the summary was only as wide as
+// its text, so the press target was 40 × 44 up to 880 px.
+test('the Details summary is a 44 × 44 target at every width, with its text where it was', async () => {
+  for (const width of [320, 390, 880, 900, 1280, 2560]) {
+    const page = await open(width);
+    const r = await page.evaluate(h => {
+      const ul = window.ApplianceNeeds.renderList([{ id: 'e28', source: 'Print lab', area: 'Workshop', tone: 'warn', title: 'E-028: the plan needs fixing',
+        detail: 'Its versions differ in more than one way.', more: 'geometry mesh differs', link: '/lab', action: { key: 'fix_plan', link: '/lab' } }],
+      { here: new URL(h), self: 'Pi Hub' });
+      document.getElementById('host').replaceChildren(ul);
+      const details = ul.querySelector('details.ui-need__details'), summary = details.querySelector('summary');
+      const box = summary.getBoundingClientRect(), range = document.createRange();
+      range.selectNodeContents(summary);
+      const text = range.getBoundingClientRect();
+      return { w: box.width, h: box.height, textLeft: text.left - details.getBoundingClientRect().left, textW: text.width };
+    }, here);
+    assert.ok(r.w >= 44, `at ${width} px the summary is ${r.w} px wide`);
+    assert.ok(r.h >= 44, `at ${width} px the summary is ${r.h} px tall`);
+    assert.equal(r.textLeft, 0, `at ${width} px the word starts at the disclosure's left edge`);
+    // The type is fluid: past about 880 px the word alone is 44 px, and the box is the word again.
+    assert.ok(Math.abs(r.w - Math.max(44, r.textW)) < 0.5, `at ${width} px the summary is ${r.w} px for a ${r.textW} px word: no wider than the target or the word`);
+    await page.close();
+  }
+});

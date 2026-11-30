@@ -6,6 +6,9 @@ One heading per kit release, newest first: `## X.Y.Z — skippable` or `## X.Y.Z
 look at the diff). Releases at or below 2.7.0 were never classified. The drift check treats them, and any release
 missing here, as unclassified, so list every release, even a trivial one. When unsure, write "needs consumer change".
 
+## 2.39.1 — skippable
+Touch target (found by Pi Hub's width sweep, 30 Nov 2026): the Needs-you "Details" summary (`ui-need__summary`) was as wide as its word, about 40 px, so its press target was 40 × 44. It now has `min-width:var(--ui-target)` beside its `min-height`. The word, its underline and its left edge are where they were; only the box that takes a press (and the focus ring around it) is a few pixels wider on the right. No markup changes. Test in `tests/needs-dom.test.mjs` measures the box at 320 to 2560 px.
+
 ## 2.39.0 — skippable
 `ApplianceNeeds.meter({value, max = 100, label, text, kind})` draws the `ui-meter` markup with its role, name, range and value in agreement (spec `docs/superpowers/specs/2026-11-28-meter-builder.md`; found by a sprawl audit of Pi Hub, where five pages hand-wrote it and disagreed on role, rounding and guards). `kind` is `"gauge"` (role `meter`, the default) or `"progress"` (role `progressbar`); `text` is `aria-valuetext`; `value` is held to 0 to `max`. A reading that is unknown (not a finite number), a `max` of 0 or less, an empty `label` or an unknown `kind` returns `null`, so a page says what is unknown in words instead of drawing an empty or full bar. Nothing is drawn inside the bar. No style changed; a consumer that keeps its own markup is unaffected. Demo row in `demo/page.html`; tests in `tests/meter.test.mjs`. Pi Hub swaps its five copies in its own PR after it syncs this release.
 
