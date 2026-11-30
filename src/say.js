@@ -340,7 +340,8 @@
     if (said) return r.state === 'unavailable' && said.length === 1 && r.pc === 'asleep' ? pair(said[0], PHRASES.pc_asleep) : said;
     if (r.papers === 0) return [PHRASES.papers_empty];
     const newest = text(r.newest);
-    return pair(PHRASES.papers_live, newest ? fill('papers_newest', { title: newest }) : '');
+    // A title that ends its own sentence ("Tax return.") keeps its mark and gets no second full stop.
+    return pair(PHRASES.papers_live, newest ? fill('papers_newest', { title: newest }).replace(/([.!?…])\.$/, '$1') : '');
   }
 
   // Lists: the open items to buy and to do, and the next reminder when it is later today.

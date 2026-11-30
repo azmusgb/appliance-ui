@@ -317,6 +317,12 @@ const papersFixtures = [
   { state: 'unavailable', unanswered: 'Pi Hub', pc: 'asleep' }, { state: 'unknown' }, { state: 'loading' }, {},
 ];
 
+test('papers: a title that ends its own sentence is not given a second full stop', () => {
+  assert.deepEqual(A({ state: 'live', newest: 'Tax return.' }), ['Paperless is answering.', 'The newest paper is Tax return.']);
+  assert.deepEqual(A({ state: 'live', newest: 'Is this it?' }), ['Paperless is answering.', 'The newest paper is Is this it?']);
+  assert.deepEqual(A({ state: 'live', newest: 'Scan…' }), ['Paperless is answering.', 'The newest paper is Scan…']);
+});
+
 test('papers: Paperless answers, and the newest paper when it fits', () => {
   assert.deepEqual(A({ state: 'live', newest: 'Water bill March' }), ['Paperless is answering.', 'The newest paper is Water bill March.']);
   assert.deepEqual(A({ state: 'live' }), ['Paperless is answering.']);
