@@ -10,6 +10,10 @@
 //            "Needs you here"; anything but a whole number means they couldn't be read), printing? (the id of the experiment on
 //            the printer), under_way? (how many experiments are printing, ready, awaiting approval, approved or built),
 //            questions? (how many questions are open) } }
+//        | { page: "quick", label, reading: { state, as_of?, source?, unanswered?, status (of the one job the page has selected:
+//            "none" (no job) | "draft" | "waiting" | "slicing" | "sliced" | "attention" | "failed" | "outdated" | "ready" |
+//            "starting" | "printing" | "uncertain" | "finished" | "canceled"; the app maps its own states onto these),
+//            job? (the model's name), minutes? (the slice's print estimate), finished_at? (ms), worker? ("asleep" | "none") } }
 //   reading: { state: "live"|"stale"|"unavailable"|"unknown"|"loading", as_of? (ms), source?, name? ("X2D"),
 //     status?: "printing"|"paused"|"finished"|"failed"|"idle", percent?, job?, left_min?, done_at? (ms), finished_at? (ms),
 //     plate_ask?, unanswered? (for "unavailable" only: the short name of what didn't answer when that isn't the
@@ -47,6 +51,15 @@
     lab_was_printing: '{id} was on the printer {age}.', lab_was_under_way_one: 'One experiment was under way {age}.',
     lab_was_under_way_many: '{N} experiments were under way {age}.', lab_was_none: 'No experiment was under way {age}.',
     lab_was_read: 'The lab was last read {age}.', experiment_generic: 'An experiment', lab_name: 'lab',
+    // Quick Print (2.40.0). The one job the page has selected.
+    quick_none: 'No model is waiting in Quick Print.', quick_draft: "{job} hasn't been sliced.", quick_waiting: '{job} is waiting for the Mac.',
+    quick_slicing: '{job} is being sliced.', quick_sliced: '{job} is sliced.', quick_attention: '{job} needs a look before it prints.',
+    quick_failed: '{job} failed.', quick_outdated: "{job}'s slice is out of date.", quick_ready: '{job} is ready to print.',
+    quick_starting: '{job} is starting.', quick_printing: '{job} is printing.', quick_uncertain: '{job} may or may not have started.',
+    quick_finished_at: '{job} finished at {time}.', quick_finished: '{job} finished.', quick_canceled: '{job} was canceled.',
+    quick_to_print: 'About {left} to print.', mac_asleep: 'The Mac is asleep.', mac_not_asked: "The Mac hasn't asked for a slice yet.",
+    quick_was_read: '{job} was last read {age}.', quick_unavailable: "Quick Print isn't answering.", quick_unknown: "Quick Print hasn't reported yet.",
+    model_generic: 'The model', quick_name: 'Quick Print',
     home_printing_eta: 'The {name} is {p}% through its print, done about {time}.', home_printing: 'The {name} is {p}% through its print.',
   });
   // What a status was, for a stale reading.
@@ -202,6 +215,42 @@
     return fits(second) ? [first, second] : [first];
   }
 
+  // Quick Print's statuses that have a job, and the sentence each one says.
+  const QUICK = Object.freeze({
+    draft: 'quick_draft', waiting: 'quick_waiting', slicing: 'quick_slicing', sliced: 'quick_sliced', attention: 'quick_attention',
+    failed: 'quick_failed', outdated: 'quick_outdated', ready: 'quick_ready', starting: 'quick_starting', printing: 'quick_printing',
+    uncertain: 'quick_uncertain', finished: 'quick_finished', canceled: 'quick_canceled',
+  });
+
+  // Quick Print's sentences, about the one job the page has selected. A status the kit doesn't know is "not reported".
+  function quick(reading, o) {
+    const r = reading && typeof reading === 'object' ? reading : {};
+    if (r.state === 'unavailable') return silent(r, PHRASES.quick_unavailable, fill('not_read', { name: PHRASES.quick_name }));
+    const none = r.status === 'none', key = typeof r.status === 'string' && Object.hasOwn(QUICK, r.status) ? QUICK[r.status] : null;
+    if ((r.state !== 'live' && r.state !== 'stale') || (!none && !key)) return [PHRASES.quick_unknown];
+    const job = text(r.job);
+    // The model's own name where the sentence still fits, else "The model".
+    const named = (k, vals = {}) => firstFit(job ? fill(k, { ...vals, job }) : '', fill(k, { ...vals, job: PHRASES.model_generic }));
+    let first = '', second = '';
+    if (r.state === 'stale') {
+      // Only when it was read: what the job was doing then is in the page, not said as if it were still so.
+      const was = age => (none ? fill('quick_was_read', { job: PHRASES.quick_name, age }) : named('quick_was_read', { age }));
+      first = firstFit(was(ageOf(o, r.as_of)), was(PHRASES.age_unknown));
+      second = staleSource(r, o);
+    } else if (none) {
+      first = PHRASES.quick_none;
+    } else if (r.status === 'finished') {
+      const at = earlierToday(o, r.finished_at);
+      first = firstFit(at ? named('quick_finished_at', { time: at }) : '', named(key));
+    } else {
+      first = named(key);
+      if (r.status === 'sliced' || r.status === 'ready') { const left = duration(r.minutes); if (left) second = fill('quick_to_print', { left }); }
+      if (r.status === 'waiting') second = r.worker === 'asleep' ? PHRASES.mac_asleep : r.worker === 'none' ? PHRASES.mac_not_asked : '';
+    }
+    if (!fits(first)) return [PHRASES.quick_unknown];
+    return fits(second) ? [first, second] : [first];
+  }
+
   function home(i, o) {
     const asks = whole(i.asks);
     if (asks == null) return [PHRASES.asks_unreadable];
@@ -244,6 +293,10 @@
     if (i.page === 'lab') {
       if (i.reading && i.reading.state === 'loading') return { label, sentences: [], loading: true };
       return { label, sentences: lab(i.reading, o), loading: false };
+    }
+    if (i.page === 'quick') {
+      if (i.reading && i.reading.state === 'loading') return { label, sentences: [], loading: true };
+      return { label, sentences: quick(i.reading, o), loading: false };
     }
     if (i.page === 'home') {
       if (i.loading === true) return { label, sentences: [], loading: true };
