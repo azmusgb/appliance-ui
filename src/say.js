@@ -16,6 +16,8 @@
 //            job? (the model's name), minutes? (the slice's print estimate), finished_at? (ms), worker? ("asleep" | "none") } }
 //        | { page: "movies", label, reading: { state, as_of?, source? ("Plex"), unanswered?, playing (how many things are playing;
 //            anything but a whole number means it couldn't be read), title? and device? (of the first one), movies? (on the Pi) } }
+//        | { page: "papers", label, reading: { state, as_of?, source? ("Paperless"), unanswered?, papers? (0 when Paperless shows
+//            the hub none), newest? (the newest paper's title), pc? ("asleep", said when Paperless doesn't answer) } }
 //   reading: { state: "live"|"stale"|"unavailable"|"unknown"|"loading", as_of? (ms), source?, name? ("X2D"),
 //     status?: "printing"|"paused"|"finished"|"failed"|"idle", percent?, job?, left_min?, done_at? (ms), finished_at? (ms),
 //     plate_ask?, unanswered? (for "unavailable" only: the short name of what didn't answer when that isn't the
@@ -71,6 +73,9 @@
     movies_more_one: 'One more is playing.', movies_more_many: '{N} more are playing.', movies_none: 'Nothing is playing.',
     movies_library_one: 'One movie is on the Pi.', movies_library_many: '{N} movies are on the Pi.',
     movies_was_playing: '{title} was playing {age}.', movies_was_none: 'Nothing was playing {age}.', title_generic: 'Something', plex_name: 'Plex',
+    // Papers (2.41.0). Whether Paperless answers, and the newest paper.
+    papers_live: 'Paperless is answering.', papers_newest: 'The newest paper is {title}.', papers_empty: 'Paperless shows the hub no papers.',
+    pc_asleep: 'The PC is asleep.', paperless_name: 'Paperless',
     home_printing_eta: 'The {name} is {p}% through its print, done about {time}.', home_printing: 'The {name} is {p}% through its print.',
   });
   // What a status was, for a stale reading.
@@ -309,8 +314,19 @@
     return pair(first, firstFit(playing > 1 ? oneOrMany(playing - 1, 'movies_more_one', 'movies_more_many') : '', library));
   }
 
+  // Papers: whether Paperless answers, and its newest paper when the hub has the title and it fits.
+  function papers(reading, o) {
+    const r = reading && typeof reading === 'object' ? reading : {};
+    const said = quiet(r, o, single(PHRASES.paperless_name));
+    // Why it is silent, when the caller knows: only after the plain words, never after "Pi Hub isn't answering."
+    if (said) return r.state === 'unavailable' && said.length === 1 && r.pc === 'asleep' ? pair(said[0], PHRASES.pc_asleep) : said;
+    if (r.papers === 0) return [PHRASES.papers_empty];
+    const newest = text(r.newest);
+    return pair(PHRASES.papers_live, newest ? fill('papers_newest', { title: newest }) : '');
+  }
+
   // The pages whose input is { page, label, reading } and whose reading may be loading (2.41.0 on).
-  const READINGS = Object.freeze({ movies });
+  const READINGS = Object.freeze({ movies, papers });
 
   function home(i, o) {
     const asks = whole(i.asks);

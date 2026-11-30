@@ -110,7 +110,7 @@ test('empty input never throws: an unknown page is empty, a printer with no read
 });
 
 test('every sentence is at most 60 characters, and the same input gives the same string', () => {
-  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures], [M, moviesFixtures]]) for (const f of list) {
+  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures], [M, moviesFixtures], [A, papersFixtures]]) for (const f of list) {
     const a = say(f), b = say(f);
     assert.deepEqual(a, b);
     assert.ok(a.length <= 2, JSON.stringify(a));
@@ -125,7 +125,7 @@ test('count and duration', () => {
 
 test('PHRASES is frozen and every sentence template ends in a full stop', () => {
   assert.ok(Object.isFrozen(PHRASES));
-  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name', 'title_generic', 'plex_name'].includes(k)) assert.ok(v.endsWith('.'), k);
+  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name', 'title_generic', 'plex_name', 'paperless_name'].includes(k)) assert.ok(v.endsWith('.'), k);
 });
 
 // ---- Print lab (kit-owed K3a; plan 2026-11-30-k3a-workshop-sentences) ----
@@ -307,6 +307,33 @@ test('the pages that already spoke say what they said in 2.40.0', () => {
   assert.deepEqual(L({ state: 'unknown' }), ["The lab hasn't reported yet."]);
   assert.deepEqual(Q({ state: 'stale', status: 'none', as_of: now - 720000, source: 'Pi Hub' }), ['Quick Print was last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
   assert.deepEqual(Q({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "Quick Print wasn't read."]);
+});
+
+// ---- Papers (kit-owed K3b; plan 2026-11-30-k3b-household-sentences) ----
+const A = (reading, o = {}) => compose({ page: 'papers', label: 'Papers', reading }, { now, clock, ago, ...o }).sentences;
+const papersFixtures = [
+  { state: 'live', newest: 'Water bill March' }, { state: 'live', newest: longTitle + longTitle }, { state: 'live' }, { state: 'live', papers: 0 },
+  { state: 'stale', as_of: now - 720000, source: 'Paperless' }, { state: 'stale' }, { state: 'unavailable' }, { state: 'unavailable', pc: 'asleep' },
+  { state: 'unavailable', unanswered: 'Pi Hub', pc: 'asleep' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('papers: Paperless answers, and the newest paper when it fits', () => {
+  assert.deepEqual(A({ state: 'live', newest: 'Water bill March' }), ['Paperless is answering.', 'The newest paper is Water bill March.']);
+  assert.deepEqual(A({ state: 'live' }), ['Paperless is answering.']);
+  for (const newest of ['A scanned statement whose title runs on far past what one sentence holds', '', '  ', 42, null])
+    assert.deepEqual(A({ state: 'live', newest }), ['Paperless is answering.']);
+  assert.deepEqual(A({ state: 'live', papers: 0, newest: 'Water bill March' }), ['Paperless shows the hub no papers.']);
+  for (const papers of [3, '0', NaN, null]) assert.deepEqual(A({ state: 'live', papers }), ['Paperless is answering.']);
+});
+test('papers: stale, unavailable, unknown, loading', () => {
+  assert.deepEqual(A({ state: 'stale', as_of: now - 720000, source: 'Paperless', newest: 'Water bill March' }), ['Paperless was last read 12 min ago.', "Paperless hasn't answered since 03:54."]);
+  assert.deepEqual(A({ state: 'stale' }), ['Paperless was last read earlier.']);
+  assert.deepEqual(A({ state: 'unavailable', newest: 'Water bill March' }), ["Paperless isn't answering."]);
+  assert.deepEqual(A({ state: 'unavailable', pc: 'asleep' }), ["Paperless isn't answering.", 'The PC is asleep.']);
+  for (const pc of ['on', true, undefined]) assert.deepEqual(A({ state: 'unavailable', pc }), ["Paperless isn't answering."]);
+  assert.deepEqual(A({ state: 'unavailable', unanswered: 'Pi Hub', pc: 'asleep' }), ["Pi Hub isn't answering.", "Paperless wasn't read."]);
+  for (const reading of [{ state: 'unknown' }, undefined, {}, 'live']) assert.deepEqual(A(reading), ["Paperless hasn't reported yet."]);
+  assert.deepEqual(compose({ page: 'papers', label: 'Papers', reading: { state: 'loading' } }), { label: 'Papers', sentences: [], loading: true });
 });
 
 // ---- Home (spec S2; Pi Hub A36 D7, A33) ----
