@@ -252,3 +252,26 @@ test('a linked row is one link with a visible focus ring', async () => {
   assert.deepEqual(o, ['solid', true, 0]);
   await page.close();
 });
+
+// Every sentence the kit can say, in one table (2.40.0, kit-owed K3a): what the owner reads in a release PR.
+test('the demo lists every sentence: no blank, none over 60 characters, and it fits a 320 px screen', async () => {
+  const page = await openDemo(320);
+  const t = await page.evaluate(() => ({
+    rows: [...document.querySelectorAll('#sentences tbody tr')].map(tr => [...tr.cells].map(td => td.textContent)),
+    said: [...document.querySelectorAll('#sentences tbody td:last-child span span')].map(s => s.textContent),
+    // A stacked cell is a flex row: two sentences must be one item, or they sit side by side on a phone.
+    items: Math.max(...[...document.querySelectorAll('#sentences tbody td:last-child')].map(td => td.childElementCount)),
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  }));
+  assert.ok(t.rows.length >= 30, `${t.rows.length} rows`);
+  const of = name => t.rows.filter(r => r[0] === name).map(r => r[2]);
+  assert.ok(of('Print lab').includes('One experiment needs you. E-028 is on the printer.'), of('Print lab').join(' | '));
+  assert.ok(of('Quick Print').includes('Clip is sliced. About 1 h 24 min to print.'), of('Quick Print').join(' | '));
+  for (const name of ['Home', 'Printer', 'Print lab', 'Quick Print']) assert.ok(of(name).length >= 5, name);
+  for (const [name, state, text] of t.rows) assert.equal(text === '', /^loading/.test(state), `${name}, ${state}: "${text}"`);
+  for (const s of t.said) assert.ok(s.length >= 1 && s.length <= 60, `${s.length}: ${s}`);
+  assert.ok(t.said.length >= 60, `${t.said.length} sentences`);
+  assert.equal(t.items, 1);
+  assert.equal(t.fits, true);
+  await page.close();
+});
