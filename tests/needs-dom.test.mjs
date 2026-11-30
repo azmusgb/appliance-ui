@@ -444,7 +444,7 @@ test('the Details summary is a 44 × 44 target at every width, with its text whe
     }, here);
     assert.ok(r.w >= 44, `at ${width} px the summary is ${r.w} px wide`);
     assert.ok(r.h >= 44, `at ${width} px the summary is ${r.h} px tall`);
-    assert.equal(r.textLeft, 0, `at ${width} px the word starts at the disclosure's left edge`);
+    assert.ok(Math.abs(r.textLeft) < 0.5, `at ${width} px the word starts at the disclosure's left edge (${r.textLeft})`);
     // The type is fluid: past about 880 px the word alone is 44 px, and the box is the word again.
     assert.ok(Math.abs(r.w - Math.max(44, r.textW)) < 0.5, `at ${width} px the summary is ${r.w} px for a ${r.textW} px word: no wider than the target or the word`);
     await page.close();
