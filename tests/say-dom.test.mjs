@@ -263,11 +263,16 @@ test('the demo lists every sentence: no blank, none over 60 characters, and it f
     items: Math.max(...[...document.querySelectorAll('#sentences tbody td:last-child')].map(td => td.childElementCount)),
     fits: document.documentElement.scrollWidth <= innerWidth,
   }));
-  assert.ok(t.rows.length >= 30, `${t.rows.length} rows`);
+  assert.ok(t.rows.length >= 100, `${t.rows.length} rows`);
   const of = name => t.rows.filter(r => r[0] === name).map(r => r[2]);
   assert.ok(of('Print lab').includes('One experiment needs you. E-028 is on the printer.'), of('Print lab').join(' | '));
   assert.ok(of('Quick Print').includes('Clip is sliced. About 1 h 24 min to print.'), of('Quick Print').join(' | '));
   for (const name of ['Home', 'Printer', 'Print lab', 'Quick Print']) assert.ok(of(name).length >= 5, name);
+  // The Household pages (2.41.0, kit-owed K3b).
+  for (const name of ['Movies', 'Papers', 'Lists', 'Drives']) assert.ok(of(name).length >= 8, `${name}: ${of(name).length} rows`);
+  assert.ok(of('Movies').includes('Dune is playing on Living Room TV. 312 movies are on the Pi.'), of('Movies').join(' | '));
+  assert.ok(of('Lists').includes('Twelve things to buy, three to do.'), of('Lists').join(' | '));
+  assert.ok(of('Drives').includes('Two drives are healthy. The last copy finished at 10:06 PM.'), of('Drives').join(' | '));
   for (const [name, state, text] of t.rows) assert.equal(text === '', /^loading/.test(state), `${name}, ${state}: "${text}"`);
   for (const s of t.said) assert.ok(s.length >= 1 && s.length <= 60, `${s.length}: ${s}`);
   assert.ok(t.said.length >= 60, `${t.said.length} sentences`);
