@@ -296,31 +296,59 @@ test("the palette's backdrop and motion are the kit's values, not literals", () 
 // Thirteen test files rebuild dist/ while others read it (a browser loading demo/page.html), and node --test runs the
 // files side by side. A file overwritten in place is empty or cut short for a moment; the table test once loaded a
 // page with no kit styles that way. A build must only ever show a reader a whole file.
-test('a file being rebuilt is never read empty or cut short', async () => {
+// Runs 45 builds into `out`, three at a time, calling poll() over and over until the last one ends. Returns how many
+// of the builds failed: a build that never wrote anything would make every check below pass for nothing.
+const whileBuilding = async (out, poll) => {
   const { spawn } = await import('node:child_process');
+  let left = 45, running = 0, finished = false, failed = 0;
+  const done = new Promise((resolve) => {
+    const next = () => {
+      if (left === 0) { if (running === 0) resolve(); return; }
+      left--; running++;
+      spawn(process.execPath, [path.join(root, 'scripts/build.mjs'), '--out', out], { stdio: 'ignore' }).on('exit', (code) => { if (code !== 0) failed++; running--; next(); });
+    };
+    next(); next(); next();
+  });
+  done.then(() => { finished = true; });
+  while (!finished) {
+    for (let i = 0; i < 200; i++) poll();
+    await new Promise((r) => setImmediate(r));
+  }
+  return failed;
+};
+
+test('a file being rebuilt is never read empty or cut short', async () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-build-race-'));
   try {
     assert.equal(build(['--out', out]).status, 0);
     const file = path.join(out, 'components.css');
     const whole = fs.readFileSync(file, 'utf8');
-    let left = 45, running = 0;
-    const done = new Promise((resolve) => {
-      const next = () => {
-        if (left === 0) { if (running === 0) resolve(); return; }
-        left--; running++;
-        spawn(process.execPath, [path.join(root, 'scripts/build.mjs'), '--out', out], { stdio: 'ignore' }).on('exit', () => { running--; next(); });
-      };
-      next(); next(); next();
-    });
-    let finished = false, reads = 0;
+    let reads = 0;
     const partial = new Set();
-    done.then(() => { finished = true; });
-    while (!finished) {
-      for (let i = 0; i < 200; i++) { const now = fs.readFileSync(file, 'utf8'); reads++; if (now !== whole) partial.add(now.length); }
-      await new Promise((r) => setImmediate(r));
-    }
+    const failed = await whileBuilding(out, () => { const now = fs.readFileSync(file, 'utf8'); reads++; if (now !== whole) partial.add(now.length); });
+    assert.equal(failed, 0, `${failed} of the builds failed`);
     assert.ok(reads > 1000, `only ${reads} reads`);
     assert.deepEqual([...partial], [], `read ${whole.length} bytes as ${[...partial].join(', ')} bytes while a build ran`);
-    assert.deepEqual(fs.readdirSync(out).filter((f) => f.includes('.tmp-')), [], 'a build left a temporary file behind');
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+// sync.mjs lists dist/ and then reads each name. A build's half-written file used to sit in dist/ under a temporary
+// name for a moment: a sync running beside a build listed it and either failed (the name was gone when it came to read
+// it: ENOENT, exit 1, as tests/pages.test.mjs did now and then under the full run) or copied it into the app. So the
+// output folder only ever holds the files a finished build has, whoever lists it and whenever.
+test('the output folder never lists anything but the built files while a build runs', async () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-build-list-')), out = path.join(parent, 'dist');
+  const list = (rel = '') => fs.readdirSync(path.join(out, rel), { withFileTypes: true })
+    .flatMap((e) => e.isDirectory() ? list(path.posix.join(rel, e.name)) : [path.posix.join(rel, e.name)]);
+  try {
+    assert.equal(build(['--out', out]).status, 0);
+    const built = new Set(list()), strangers = new Set();
+    let lists = 0;
+    const failed = await whileBuilding(out, () => { lists++; for (const f of list()) if (!built.has(f)) strangers.add(f.replace(/\d+$/, 'N')); });
+    assert.equal(failed, 0, `${failed} of the builds failed`);
+    assert.ok(lists > 1000, `only ${lists} listings`);
+    assert.deepEqual([...strangers].sort(), [], 'listed in the output folder while a build ran');
+    assert.deepEqual([...list()].sort(), [...built].sort(), 'the builds left a different set of files');
+    assert.deepEqual(fs.readdirSync(parent), ['dist'], 'a build left something beside its output folder');
+  } finally { fs.rmSync(parent, { recursive: true, force: true }); }
 });

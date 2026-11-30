@@ -14,8 +14,20 @@ import { loadWords, checkWords, wordsH, needsH } from './lib/words.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Tests rebuild dist/ while a browser in another test reads it, so a file is never overwritten in place (a reader would
-// see it empty or cut short): it is written beside itself and moved over the old one, which a reader sees whole.
-const write = (file, data) => { const tmp = `${file}.tmp-${process.pid}`; fs.writeFileSync(tmp, data); fs.renameSync(tmp, file); };
+// see it empty or cut short): it is written elsewhere and moved over the old one, which a reader sees whole. "Elsewhere"
+// is a folder beside the output folder (the same disk, so the move is one step), never inside it: sync.mjs lists the
+// output folder, and a half-written file listed there made a sync fail or would have been copied into an app.
+let staging = null, staged = 0;
+const write = (file, data) => {
+  if (!staging) {
+    staging = path.join(path.dirname(out), `.${path.basename(out)}.tmp-${process.pid}`);
+    fs.mkdirSync(staging, { recursive: true });
+    process.on('exit', () => fs.rmSync(staging, { recursive: true, force: true }));
+  }
+  const tmp = path.join(staging, String(staged++));
+  fs.writeFileSync(tmp, data);
+  fs.renameSync(tmp, file);
+};
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : fallback; };
 const tokensPath = arg('--tokens', path.join(root, 'tokens.json'));
 const toolsPath = arg('--tools', path.join(root, 'tools.json'));
