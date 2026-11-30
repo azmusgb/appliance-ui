@@ -5,6 +5,7 @@
 <title>Printer · appliance-ui spoken readout</title>
 <link rel="stylesheet" href="../dist/tokens.css">
 <link rel="stylesheet" href="../dist/components.css">
+<script src="../dist/needs.js"></script>
 <script src="../dist/say.js"></script>
 <style>
   @font-face{font-family:Archivo;src:url(../fonts/archivo-latin-ui.woff2) format("woff2");font-weight:400 750;font-stretch:75% 100%;font-display:swap}
@@ -60,6 +61,18 @@
       <li><a class="ui-row" href="#"><span class="ui-row__name"><span class="ui-row__title">Mac</span><span class="ui-chip ui-chip--unknown">Asleep</span></span><span class="ui-row__detail">Lab mirror last read 12 h ago</span></a></li>
     </ul>
   </section>
+
+  <!-- Every sentence the kit can say (2.40.0), written by compose() from sample readings: what a release PR is read from. -->
+  <section class="ui-section" aria-labelledby="every">
+    <h2 id="every">Every sentence</h2>
+    <div class="ui-cq">
+      <table class="ui-table ui-table--stack" id="sentences" role="table">
+        <caption>What each page says in each state, with the clock held at 11:06 PM</caption>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Page</th><th role="columnheader" scope="col">State</th><th role="columnheader" scope="col">Sentences</th></tr></thead>
+        <tbody role="rowgroup"></tbody>
+      </table>
+    </div>
+  </section>
 </main>
 <script>
   // A fixed clock, so the page reads the same on every run: 25 Nov 2026, 11:06 PM in New York.
@@ -67,6 +80,83 @@
   const clock = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
   const reading = { state: 'live', status: 'printing', percent: 45, job: 'Rift10 pair70', left_min: 684, done_at: now + 684 * 60000 };
   ApplianceSay.render(document.getElementById('say'), ApplianceSay.compose({ page: 'printer', label: 'Printer', reading }, { now, clock }));
+
+  // The table: [page's label, the state in a few words, compose()'s input]. Sample data, the same on every run.
+  const min = 60000, old = now - 12 * min, long = 'Rift10 pair70 clean x2d with hbs and a much longer name';
+  const printer = (state, reading) => ['Printer', state, { page: 'printer', reading }];
+  const home = (state, input) => ['Home', state, { page: 'home', ...input }];
+  const lab = (state, reading) => ['Print lab', state, { page: 'lab', reading }];
+  const quick = (state, reading) => ['Quick Print', state, { page: 'quick', reading }];
+  const job = status => quick(status, { state: 'live', status, job: 'Clip' });
+  const samples = [
+    home('nothing', { asks: 0 }),
+    home('one ask, printing', { asks: 1, printer: { state: 'live', status: 'printing', percent: 45, done_at: now + 684 * min } }),
+    home('three asks, a fault', { asks: 3, conditions: [{ tone: 'bad', title: 'The movies drive is unplugged' }] }),
+    home('decisions only', { asks: 0, decisions: 2 }),
+    home('part unread', { asks: 0, unread: ['Local AI'] }),
+    home('list unreadable', { asks: null }),
+    home('loading', { loading: true }),
+    printer('printing', reading),
+    printer('printing, long name', { state: 'live', status: 'printing', percent: 45, job: long, left_min: 24 }),
+    printer('paused', { state: 'live', status: 'paused', percent: 12 }),
+    printer('finished, plate to clear', { state: 'live', status: 'finished', job: 'Clip', finished_at: now - 5 * min, plate_ask: true }),
+    printer('failed', { state: 'live', status: 'failed', percent: 80 }),
+    printer('idle', { state: 'live', status: 'idle', finished_at: now - 60 * min }),
+    printer('stale', { state: 'stale', status: 'printing', percent: 45, job: 'Clip', as_of: old, source: 'Bambuddy' }),
+    printer('unavailable', { state: 'unavailable' }),
+    printer('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    printer('unknown', { state: 'unknown' }),
+    printer('loading', { state: 'loading' }),
+    lab('asks unreadable', { state: 'live', asks: null }),
+    lab('one ask, printing', { state: 'live', asks: 1, printing: 'E-028', questions: 2 }),
+    lab('three asks', { state: 'live', asks: 3, questions: 1 }),
+    lab('printing', { state: 'live', asks: 0, printing: 'E-028', questions: 2 }),
+    lab('printing, long id', { state: 'live', asks: 0, printing: 'E-028-ANCHOR-RETEST-LONG' }),
+    lab('one under way', { state: 'live', asks: 0, under_way: 1 }),
+    lab('four under way', { state: 'live', asks: 0, under_way: 4, questions: 1 }),
+    lab('none under way', { state: 'live', asks: 0, under_way: 0 }),
+    lab('under way unreadable', { state: 'live', asks: 0 }),
+    lab('stale, one ask', { state: 'stale', asks: 1, as_of: old, source: 'The Mac' }),
+    lab('stale, two asks', { state: 'stale', asks: 2, as_of: old, source: 'The Mac' }),
+    lab('stale, printing', { state: 'stale', asks: 0, printing: 'E-028', as_of: old, source: 'The Mac' }),
+    lab('stale, one under way', { state: 'stale', asks: 0, under_way: 1, as_of: old, source: 'The Mac' }),
+    lab('stale, four under way', { state: 'stale', asks: 0, under_way: 4, as_of: old, source: 'The Mac' }),
+    lab('stale, none under way', { state: 'stale', asks: 0, under_way: 0, as_of: old, source: 'The Mac' }),
+    lab('stale, unreadable', { state: 'stale', asks: null, as_of: old, source: 'The Mac' }),
+    lab('unavailable', { state: 'unavailable' }),
+    lab('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    lab('unknown', { state: 'unknown' }),
+    lab('loading', { state: 'loading' }),
+    quick('none', { state: 'live', status: 'none' }),
+    job('draft'),
+    job('waiting'),
+    quick('waiting, the Mac asleep', { state: 'live', status: 'waiting', job: 'Clip', worker: 'asleep' }),
+    quick('waiting, no worker yet', { state: 'live', status: 'waiting', job: 'Clip', worker: 'none' }),
+    job('slicing'),
+    quick('sliced', { state: 'live', status: 'sliced', job: 'Clip', minutes: 84 }),
+    quick('sliced, long name', { state: 'live', status: 'sliced', job: long }),
+    job('attention'), job('failed'), job('outdated'),
+    quick('ready', { state: 'live', status: 'ready', job: 'Clip', minutes: 24 }),
+    job('starting'), job('printing'), job('uncertain'),
+    quick('finished', { state: 'live', status: 'finished', job: 'Clip', finished_at: now - 5 * min }),
+    job('canceled'),
+    quick('stale', { state: 'stale', status: 'slicing', job: 'Clip', as_of: old, source: 'Pi Hub' }),
+    quick('stale, none', { state: 'stale', status: 'none', as_of: old, source: 'Pi Hub' }),
+    quick('unavailable', { state: 'unavailable' }),
+    quick('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    quick('unknown', { state: 'unknown' }),
+    quick('loading', { state: 'loading' }),
+  ];
+  const cell = (label, ...children) => { const td = document.createElement('td'); td.setAttribute('role', 'cell'); td.dataset.label = label; td.append(...children); return td; };
+  document.querySelector('#sentences tbody').append(...samples.map(([label, state, input]) => {
+    const tr = document.createElement('tr'); tr.setAttribute('role', 'row');
+    const said = ApplianceSay.compose({ label, ...input }, { now, clock, ago: ApplianceNeeds.ago }).sentences
+      .flatMap((s, n) => { const span = document.createElement('span'); span.textContent = s; return n ? [' ', span] : [span]; });
+    // One wrapper, so a stacked cell (a flex row on a phone) keeps both sentences as one run of text.
+    const both = document.createElement('span'); both.append(...said);
+    tr.append(cell('Page', label), cell('State', state), cell('Sentences', ...(said.length ? [both] : [])));
+    return tr;
+  }));
 </script>
 </body>
 </html>
