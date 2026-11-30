@@ -14,6 +14,8 @@
 //            "none" (no job) | "draft" | "waiting" | "slicing" | "sliced" | "attention" | "failed" | "outdated" | "ready" |
 //            "starting" | "printing" | "uncertain" | "finished" | "canceled"; the app maps its own states onto these),
 //            job? (the model's name), minutes? (the slice's print estimate), finished_at? (ms), worker? ("asleep" | "none") } }
+//        | { page: "movies", label, reading: { state, as_of?, source? ("Plex"), unanswered?, playing (how many things are playing;
+//            anything but a whole number means it couldn't be read), title? and device? (of the first one), movies? (on the Pi) } }
 //   reading: { state: "live"|"stale"|"unavailable"|"unknown"|"loading", as_of? (ms), source?, name? ("X2D"),
 //     status?: "printing"|"paused"|"finished"|"failed"|"idle", percent?, job?, left_min?, done_at? (ms), finished_at? (ms),
 //     plate_ask?, unanswered? (for "unavailable" only: the short name of what didn't answer when that isn't the
@@ -60,6 +62,15 @@
     quick_to_print: 'About {left} to print.', mac_asleep: 'The Mac is asleep.', mac_not_asked: "The Mac hasn't asked for a slice yet.",
     quick_was_read: '{job} was last read {age}.', quick_unavailable: "Quick Print isn't answering.", quick_unknown: "Quick Print hasn't reported yet.",
     model_generic: 'The model', quick_name: 'Quick Print',
+    // What every later page shares (2.41.0): a named thing that is silent, was not read, has not reported, or was last read.
+    source_unavailable: "{name} isn't answering.", source_unknown: "{name} hasn't reported yet.", source_was_read: '{name} was last read {age}.',
+    plural_unavailable: "The {names} aren't answering.", plural_not_read: "The {names} weren't read.",
+    plural_unknown: "The {names} haven't reported yet.", plural_was_read: 'The {names} were last read {age}.',
+    // Movies (2.41.0). What is playing, then how many more, then how many movies the Pi holds.
+    movies_unreadable: "Couldn't read what's playing.", movies_playing_on: '{title} is playing on {device}.', movies_playing: '{title} is playing.',
+    movies_more_one: 'One more is playing.', movies_more_many: '{N} more are playing.', movies_none: 'Nothing is playing.',
+    movies_library_one: 'One movie is on the Pi.', movies_library_many: '{N} movies are on the Pi.',
+    movies_was_playing: '{title} was playing {age}.', movies_was_none: 'Nothing was playing {age}.', title_generic: 'Something', plex_name: 'Plex',
     home_printing_eta: 'The {name} is {p}% through its print, done about {time}.', home_printing: 'The {name} is {p}% through its print.',
   });
   // What a status was, for a stale reading.
@@ -251,6 +262,56 @@
     return fits(second) ? [first, second] : [first];
   }
 
+  // A moment still to come today, as a clock time: "at 9:00 AM" about another day would read as today.
+  function laterToday(o, ms) {
+    const t = time(ms);
+    if (t == null || o.now == null || t <= o.now || new Date(t).toDateString() !== new Date(o.now).toDateString()) return '';
+    return clockText(o, t);
+  }
+  // The first sentence, and the second when there is one and it fits.
+  const pair = (first, second) => (fits(second) ? [first, second] : [first]);
+  // A reading that is not live and has nothing of its own to say: silent, last read (stale) or not reported. Null for a
+  // live reading, whose page writes its own sentences. words: { unavailable, notRead, unknown, wasRead(age) }.
+  function quiet(r, o, words) {
+    if (r.state === 'unavailable') return silent(r, words.unavailable, words.notRead);
+    if (r.state === 'stale') {
+      const first = firstFit(words.wasRead(ageOf(o, r.as_of)), words.wasRead(PHRASES.age_unknown));
+      return first ? pair(first, staleSource(r, o)) : [words.unknown];
+    }
+    return r.state === 'live' ? null : [words.unknown];
+  }
+  // The shared words about one named thing ("Plex"), or about several ("The lists").
+  const single = name => ({ unavailable: fill('source_unavailable', { name }), notRead: fill('not_read', { name }),
+    unknown: fill('source_unknown', { name }), wasRead: age => fill('source_was_read', { name, age }) });
+  const plural = names => ({ unavailable: fill('plural_unavailable', { names }), notRead: fill('plural_not_read', { names }),
+    unknown: fill('plural_unknown', { names }), wasRead: age => fill('plural_was_read', { names, age }) });
+
+  // Movies: what is playing, else that nothing is. Stale keeps what was playing, in the past tense.
+  function movies(reading, o) {
+    const r = reading && typeof reading === 'object' ? reading : {};
+    const playing = whole(r.playing), title = text(r.title), some = PHRASES.title_generic;
+    if (r.state === 'stale' && playing != null) {
+      const was = age => (playing > 0
+        ? firstFit(title ? fill('movies_was_playing', { title, age }) : '', fill('movies_was_playing', { title: some, age }))
+        : fill('movies_was_none', { age }));
+      const first = firstFit(was(ageOf(o, r.as_of)), was(PHRASES.age_unknown));
+      if (first) return pair(first, staleSource(r, o));
+    }
+    const said = quiet(r, o, single(PHRASES.plex_name));
+    if (said) return said;
+    // A count that could not be read is never "nothing".
+    if (playing == null) return [PHRASES.movies_unreadable];
+    const n = whole(r.movies), library = n > 0 ? oneOrMany(n, 'movies_library_one', 'movies_library_many') : '';
+    if (!playing) return pair(PHRASES.movies_none, library);
+    const device = text(r.device);
+    const first = firstFit(title && device ? fill('movies_playing_on', { title, device }) : '', title ? fill('movies_playing', { title }) : '',
+      device ? fill('movies_playing_on', { title: some, device }) : '', fill('movies_playing', { title: some }));
+    return pair(first, firstFit(playing > 1 ? oneOrMany(playing - 1, 'movies_more_one', 'movies_more_many') : '', library));
+  }
+
+  // The pages whose input is { page, label, reading } and whose reading may be loading (2.41.0 on).
+  const READINGS = Object.freeze({ movies });
+
   function home(i, o) {
     const asks = whole(i.asks);
     if (asks == null) return [PHRASES.asks_unreadable];
@@ -297,6 +358,10 @@
     if (i.page === 'quick') {
       if (i.reading && i.reading.state === 'loading') return { label, sentences: [], loading: true };
       return { label, sentences: quick(i.reading, o), loading: false };
+    }
+    if (typeof i.page === 'string' && Object.hasOwn(READINGS, i.page)) {
+      if (i.reading && i.reading.state === 'loading') return { label, sentences: [], loading: true };
+      return { label, sentences: READINGS[i.page](i.reading, o), loading: false };
     }
     if (i.page === 'home') {
       if (i.loading === true) return { label, sentences: [], loading: true };
