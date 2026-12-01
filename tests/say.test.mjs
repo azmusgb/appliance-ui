@@ -110,7 +110,7 @@ test('empty input never throws: an unknown page is empty, a printer with no read
 });
 
 test('every sentence is at most 60 characters, and the same input gives the same string', () => {
-  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures]]) for (const f of list) {
+  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures], [M, moviesFixtures], [A, papersFixtures], [T, listsFixtures], [D, drivesFixtures]]) for (const f of list) {
     const a = say(f), b = say(f);
     assert.deepEqual(a, b);
     assert.ok(a.length <= 2, JSON.stringify(a));
@@ -125,7 +125,7 @@ test('count and duration', () => {
 
 test('PHRASES is frozen and every sentence template ends in a full stop', () => {
   assert.ok(Object.isFrozen(PHRASES));
-  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name'].includes(k)) assert.ok(v.endsWith('.'), k);
+  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name', 'title_generic', 'plex_name', 'paperless_name', 'thing_one', 'thing_many', 'lists_name', 'drives_name'].includes(k)) assert.ok(v.endsWith('.'), k);
 });
 
 // ---- Print lab (kit-owed K3a; plan 2026-11-30-k3a-workshop-sentences) ----
@@ -256,6 +256,173 @@ test('quick: unavailable, unknown, loading', () => {
   assert.deepEqual(Q({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "Quick Print wasn't read."]);
   assert.deepEqual(Q({ state: 'unknown', status: 'sliced', job: 'Clip' }), ["Quick Print hasn't reported yet."]);
   assert.deepEqual(compose({ page: 'quick', label: 'Quick Print', reading: { state: 'loading' } }), { label: 'Quick Print', sentences: [], loading: true });
+});
+
+// ---- Movies (kit-owed K3b; plan 2026-11-30-k3b-household-sentences) ----
+const M = (reading, o = {}) => compose({ page: 'movies', label: 'Movies', reading }, { now, clock, ago, ...o }).sentences;
+const longTitle = 'The Assassination of Jesse James by the Coward Robert Ford';
+const stalePlex = { state: 'stale', as_of: now - 720000, source: 'Plex' };
+const moviesFixtures = [
+  { state: 'live', playing: 1, title: 'Dune', device: 'Living Room TV', movies: 312 }, { state: 'live', playing: 2, title: 'Dune', device: 'Apple TV', movies: 312 },
+  { state: 'live', playing: 3, title: 'Dune' }, { state: 'live', playing: 0, movies: 312 }, { state: 'live', playing: 0, movies: 1 }, { state: 'live', playing: 0 },
+  { state: 'live', playing: 4000, title: longTitle, device: longTitle, movies: 4000000 }, { state: 'live', playing: 1 }, { state: 'live', playing: NaN },
+  { ...stalePlex, playing: 1, title: 'Dune', device: 'Apple TV' }, { ...stalePlex, playing: 4000, title: longTitle }, { ...stalePlex, playing: 0 }, { ...stalePlex, playing: NaN },
+  { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('movies: what is playing, then how many more, then the library', () => {
+  assert.deepEqual(M({ state: 'live', playing: 1, title: 'Dune', device: 'Living Room TV', movies: 312 }), ['Dune is playing on Living Room TV.', '312 movies are on the Pi.']);
+  assert.deepEqual(M({ state: 'live', playing: 2, title: 'Dune', device: 'Apple TV', movies: 312 }), ['Dune is playing on Apple TV.', 'One more is playing.']);
+  assert.deepEqual(M({ state: 'live', playing: 3, title: 'Dune' }), ['Dune is playing.', 'Two more are playing.']);
+  assert.deepEqual(M({ state: 'live', playing: 0, movies: 312 }), ['Nothing is playing.', '312 movies are on the Pi.']);
+  assert.deepEqual(M({ state: 'live', playing: 0, movies: 12 }), ['Nothing is playing.', 'Twelve movies are on the Pi.']);
+  assert.deepEqual(M({ state: 'live', playing: 0, movies: 1 }), ['Nothing is playing.', 'One movie is on the Pi.']);
+});
+test('movies: a title or device that will not fit, or is not text, falls back to "Something"', () => {
+  const long = 'The Assassination of Jesse James by the Coward Robert Ford';
+  assert.deepEqual(M({ state: 'live', playing: 1, title: long, device: 'Apple TV' }), ['Something is playing on Apple TV.']);
+  assert.deepEqual(M({ state: 'live', playing: 1, title: 'Dune', device: 'A television with a name far too long to say in a sentence' }), ['Dune is playing.']);
+  for (const title of ['', '   ', 42, null, undefined]) assert.deepEqual(M({ state: 'live', playing: 1, title }), ['Something is playing.']);
+  assert.deepEqual(M({ state: 'stale', playing: 1, title: long }), ['Something was playing earlier.']);
+});
+test('movies: a count that could not be read is never "nothing", and no library is not zero movies', () => {
+  for (const playing of ['1', NaN, -1, 1.5, null, undefined]) assert.deepEqual(M({ state: 'live', playing, movies: 312 }), ["Couldn't read what's playing."]);
+  for (const movies of ['312', NaN, -1, 0, null, undefined]) assert.deepEqual(M({ state: 'live', playing: 0, movies }), ['Nothing is playing.']);
+});
+test('movies: stale keeps what was playing, in the past tense', () => {
+  const s = { state: 'stale', as_of: now - 720000, source: 'Plex' };
+  assert.deepEqual(M({ ...s, playing: 1, title: 'Dune', device: 'Apple TV' }), ['Dune was playing 12 min ago.', "Plex hasn't answered since 03:54."]);
+  assert.deepEqual(M({ ...s, playing: 0, movies: 312 }), ['Nothing was playing 12 min ago.', "Plex hasn't answered since 03:54."]);
+  assert.deepEqual(M({ ...s, playing: NaN }), ['Plex was last read 12 min ago.', "Plex hasn't answered since 03:54."]);
+  assert.deepEqual(M({ state: 'stale', playing: 0 }, { now: undefined }), ['Nothing was playing earlier.']);
+});
+test('movies: unavailable, unknown, loading', () => {
+  assert.deepEqual(M({ state: 'unavailable', playing: 1, title: 'Dune' }), ["Plex isn't answering."]);
+  assert.deepEqual(M({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "Plex wasn't read."]);
+  for (const reading of [{ state: 'unknown', playing: 0 }, undefined, null, {}, 'live', { state: 'fine', playing: 0 }]) assert.deepEqual(M(reading), ["Plex hasn't reported yet."]);
+  assert.deepEqual(compose({ page: 'movies', label: 'Movies', reading: { state: 'loading' } }), { label: 'Movies', sentences: [], loading: true });
+});
+test('the pages that already spoke say what they said in 2.40.0', () => {
+  assert.deepEqual(P({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The X2D wasn't read."]);
+  assert.deepEqual(L({ state: 'unknown' }), ["The lab hasn't reported yet."]);
+  assert.deepEqual(Q({ state: 'stale', status: 'none', as_of: now - 720000, source: 'Pi Hub' }), ['Quick Print was last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(Q({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "Quick Print wasn't read."]);
+});
+
+// ---- Papers (kit-owed K3b; plan 2026-11-30-k3b-household-sentences) ----
+const A = (reading, o = {}) => compose({ page: 'papers', label: 'Papers', reading }, { now, clock, ago, ...o }).sentences;
+const papersFixtures = [
+  { state: 'live', newest: 'Water bill March' }, { state: 'live', newest: longTitle + longTitle }, { state: 'live' }, { state: 'live', papers: 0 },
+  { state: 'stale', as_of: now - 720000, source: 'Paperless' }, { state: 'stale' }, { state: 'unavailable' }, { state: 'unavailable', pc: 'asleep' },
+  { state: 'unavailable', unanswered: 'Pi Hub', pc: 'asleep' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('papers: a title that ends its own sentence is not given a second full stop', () => {
+  assert.deepEqual(A({ state: 'live', newest: 'Tax return.' }), ['Paperless is answering.', 'The newest paper is Tax return.']);
+  assert.deepEqual(A({ state: 'live', newest: 'Is this it?' }), ['Paperless is answering.', 'The newest paper is Is this it?']);
+  assert.deepEqual(A({ state: 'live', newest: 'Scan…' }), ['Paperless is answering.', 'The newest paper is Scan…']);
+});
+
+test('papers: Paperless answers, and the newest paper when it fits', () => {
+  assert.deepEqual(A({ state: 'live', newest: 'Water bill March' }), ['Paperless is answering.', 'The newest paper is Water bill March.']);
+  assert.deepEqual(A({ state: 'live' }), ['Paperless is answering.']);
+  for (const newest of ['A scanned statement whose title runs on far past what one sentence holds', '', '  ', 42, null])
+    assert.deepEqual(A({ state: 'live', newest }), ['Paperless is answering.']);
+  assert.deepEqual(A({ state: 'live', papers: 0, newest: 'Water bill March' }), ['Paperless shows the hub no papers.']);
+  for (const papers of [3, '0', NaN, null]) assert.deepEqual(A({ state: 'live', papers }), ['Paperless is answering.']);
+});
+test('papers: stale, unavailable, unknown, loading', () => {
+  assert.deepEqual(A({ state: 'stale', as_of: now - 720000, source: 'Paperless', newest: 'Water bill March' }), ['Paperless was last read 12 min ago.', "Paperless hasn't answered since 03:54."]);
+  assert.deepEqual(A({ state: 'stale' }), ['Paperless was last read earlier.']);
+  assert.deepEqual(A({ state: 'unavailable', newest: 'Water bill March' }), ["Paperless isn't answering."]);
+  assert.deepEqual(A({ state: 'unavailable', pc: 'asleep' }), ["Paperless isn't answering.", 'The PC is asleep.']);
+  for (const pc of ['on', true, undefined]) assert.deepEqual(A({ state: 'unavailable', pc }), ["Paperless isn't answering."]);
+  assert.deepEqual(A({ state: 'unavailable', unanswered: 'Pi Hub', pc: 'asleep' }), ["Pi Hub isn't answering.", "Paperless wasn't read."]);
+  for (const reading of [{ state: 'unknown' }, undefined, {}, 'live']) assert.deepEqual(A(reading), ["Paperless hasn't reported yet."]);
+  assert.deepEqual(compose({ page: 'papers', label: 'Papers', reading: { state: 'loading' } }), { label: 'Papers', sentences: [], loading: true });
+});
+
+// ---- Lists (kit-owed K3b; plan 2026-11-30-k3b-household-sentences) ----
+const T = (reading, o = {}) => compose({ page: 'lists', label: 'Lists', reading }, { now, clock, ago, ...o }).sentences;
+const listsFixtures = [
+  { state: 'live', buy: 12, todo: 3 }, { state: 'live', buy: 4000, todo: 4000, next_due: now + 600000 }, { state: 'live', buy: 1, todo: 0 }, { state: 'live', buy: 0, todo: 1 },
+  { state: 'live', buy: 0, todo: 0, next_due: now + 600000 }, { state: 'live', buy: NaN, todo: 1 }, { state: 'stale', buy: 1, todo: 1, as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'stale' }, { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('lists: what there is to buy and to do', () => {
+  assert.deepEqual(T({ state: 'live', buy: 12, todo: 3 }), ['Twelve things to buy, three to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 1, todo: 1 }), ['One thing to buy, one to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 13, todo: 14 }), ['13 things to buy, 14 to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 2, todo: 0 }), ['Two things to buy.']);
+  assert.deepEqual(T({ state: 'live', buy: 1, todo: 0 }), ['One thing to buy.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 1 }), ['One thing to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 5 }), ['Five things to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 0 }), ['Nothing to buy or do.']);
+});
+test('lists: a count that could not be read is never "nothing"', () => {
+  for (const bad of ['2', NaN, -1, 1.5, null, undefined]) {
+    assert.deepEqual(T({ state: 'live', buy: bad, todo: 0 }), ["Couldn't read the lists."]);
+    assert.deepEqual(T({ state: 'live', buy: 0, todo: bad }), ["Couldn't read the lists."]);
+  }
+});
+test('lists: the next reminder is said only when it is later today', () => {
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 1, next_due: now + 600000 }), ['One thing to do.', 'The next reminder is at 04:16.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 0, next_due: now + 600000 }), ['Nothing to buy or do.', 'The next reminder is at 04:16.']);
+  for (const next_due of [now + 3 * 86400000, now - 600000, now, NaN, '1', null, undefined])
+    assert.deepEqual(T({ state: 'live', buy: 0, todo: 1, next_due }), ['One thing to do.']);
+  assert.deepEqual(T({ state: 'live', buy: 0, todo: 1, next_due: now + 600000 }, { now: undefined }), ['One thing to do.']);
+});
+test('lists: stale, unavailable, unknown, loading', () => {
+  assert.deepEqual(T({ state: 'stale', buy: 12, todo: 3, as_of: now - 720000, source: 'Pi Hub' }), ['The lists were last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(T({ state: 'unavailable', buy: 12, todo: 3 }), ["The lists aren't answering."]);
+  assert.deepEqual(T({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The lists weren't read."]);
+  for (const reading of [{ state: 'unknown', buy: 1, todo: 1 }, undefined, {}, 'live']) assert.deepEqual(T(reading), ["The lists haven't reported yet."]);
+  assert.deepEqual(compose({ page: 'lists', label: 'Lists', reading: { state: 'loading' } }), { label: 'Lists', sentences: [], loading: true });
+});
+
+// ---- Drives (kit-owed K3b; plan 2026-11-30-k3b-household-sentences) ----
+const D = (reading, o = {}) => compose({ page: 'drives', label: 'Drives', reading }, { now, clock, ago, ...o }).sentences;
+const ok = { state: 'live', drives: 2, failing: 0, wearing: 0, unreported: 0 };
+const drivesFixtures = [
+  ok, { ...ok, drives: 4000, failing: 4000, movies_drive: false }, { ...ok, drives: 4000, wearing: 4000, copy: 'never' }, { ...ok, drives: 4000, unreported: 4000, copy: 'skipped' },
+  { ...ok, drives: 4000, copy: 'ok', copy_at: now - 3600000 }, { ...ok, drives: 0, copy: 'failed' }, { ...ok, drives: NaN }, { ...ok, copy: 'out_of_date' }, { ...ok, copy: 'running' },
+  { ...ok, state: 'stale', as_of: now - 720000, source: 'Pi Hub' }, { state: 'stale' }, { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('drives: the worst thing first, and never "healthy" for a drive that reports nothing', () => {
+  assert.deepEqual(D(ok), ['Two drives are healthy.']);
+  assert.deepEqual(D({ ...ok, drives: 1 }), ['One drive is healthy.']);
+  assert.deepEqual(D({ ...ok, unreported: 1 }), ['Two drives are connected.']);
+  assert.deepEqual(D({ ...ok, drives: 1, unreported: 1 }), ['One drive is connected.']);
+  assert.deepEqual(D({ ...ok, wearing: 1, unreported: 1 }), ['One drive is wearing out.']);
+  assert.deepEqual(D({ ...ok, wearing: 2 }), ['Two drives are wearing out.']);
+  assert.deepEqual(D({ ...ok, failing: 1, wearing: 1, unreported: 1 }), ['One drive is failing.']);
+  assert.deepEqual(D({ ...ok, drives: 3, failing: 2 }), ['Two drives are failing.']);
+  assert.deepEqual(D({ ...ok, drives: 0 }), ['No drives are connected.']);
+});
+test('drives: a count that could not be read is never "healthy" or "none"', () => {
+  for (const key of ['drives', 'failing', 'wearing', 'unreported']) for (const bad of ['1', NaN, -1, 1.5, null, undefined])
+    assert.deepEqual(D({ ...ok, copy: 'ok', [key]: bad }), ["Couldn't read the drives."]);
+});
+test('drives: the second sentence is the missing movies drive, else the copy from the PC', () => {
+  assert.deepEqual(D({ ...ok, movies_drive: false, copy: 'failed' }), ['Two drives are healthy.', "The movies drive isn't among them."]);
+  assert.deepEqual(D({ ...ok, drives: 0, movies_drive: false, copy: 'failed' }), ['No drives are connected.', 'The copy from the PC stopped.']);
+  for (const movies_drive of [true, undefined, null, 0, 'no']) assert.deepEqual(D({ ...ok, movies_drive, copy: 'running' }), ['Two drives are healthy.', 'The copy from the PC is running.']);
+  assert.deepEqual(D({ ...ok, copy: 'out_of_date' }), ['Two drives are healthy.', 'The copy from the PC is out of date.']);
+  assert.deepEqual(D({ ...ok, copy: 'skipped' }), ['Two drives are healthy.', 'The last copy from the PC was skipped.']);
+  assert.deepEqual(D({ ...ok, copy: 'never' }), ['Two drives are healthy.', 'Nothing has been copied from the PC yet.']);
+  assert.deepEqual(D({ ...ok, copy: 'ok', copy_at: now - 3600000 }), ['Two drives are healthy.', 'The last copy finished at 03:06.']);
+  for (const copy_at of [now - 3 * 86400000, now + 60000, NaN, undefined]) assert.deepEqual(D({ ...ok, copy: 'ok', copy_at }), ['Two drives are healthy.', 'The copy from the PC is up to date.']);
+  for (const copy of ['toString', 'done', '', 7, undefined]) assert.deepEqual(D({ ...ok, copy }), ['Two drives are healthy.']);
+  assert.deepEqual(D({ ...ok, failing: 1, copy: 'failed' }), ['One drive is failing.', 'The copy from the PC stopped.']);
+});
+test('drives: stale, unavailable, unknown, loading', () => {
+  assert.deepEqual(D({ ...ok, state: 'stale', as_of: now - 720000, source: 'Pi Hub', copy: 'failed' }), ['The drives were last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(D({ ...ok, state: 'unavailable' }), ["The drives aren't answering."]);
+  assert.deepEqual(D({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The drives weren't read."]);
+  for (const reading of [{ ...ok, state: 'unknown' }, undefined, {}, 'live']) assert.deepEqual(D(reading), ["The drives haven't reported yet."]);
+  assert.deepEqual(compose({ page: 'drives', label: 'Drives', reading: { state: 'loading' } }), { label: 'Drives', sentences: [], loading: true });
 });
 
 // ---- Home (spec S2; Pi Hub A36 D7, A33) ----

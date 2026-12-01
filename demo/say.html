@@ -87,6 +87,12 @@
   const home = (state, input) => ['Home', state, { page: 'home', ...input }];
   const lab = (state, reading) => ['Print lab', state, { page: 'lab', reading }];
   const quick = (state, reading) => ['Quick Print', state, { page: 'quick', reading }];
+  const movies = (state, reading) => ['Movies', state, { page: 'movies', reading }];
+  const papers = (state, reading) => ['Papers', state, { page: 'papers', reading }];
+  const lists = (state, reading) => ['Lists', state, { page: 'lists', reading }];
+  const drives = (state, reading) => ['Drives', state, { page: 'drives', reading }];
+  const two = { state: 'live', drives: 2, failing: 0, wearing: 0, unreported: 0 };
+  const film = 'The Assassination of Jesse James by the Coward Robert Ford';
   const job = status => quick(status, { state: 'live', status, job: 'Clip' });
   const samples = [
     home('nothing', { asks: 0 }),
@@ -146,6 +152,62 @@
     quick('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
     quick('unknown', { state: 'unknown' }),
     quick('loading', { state: 'loading' }),
+    movies('playing unreadable', { state: 'live', playing: null }),
+    movies('one playing', { state: 'live', playing: 1, title: 'Dune', device: 'Living Room TV', movies: 312 }),
+    movies('two playing', { state: 'live', playing: 2, title: 'Dune', device: 'Apple TV', movies: 312 }),
+    movies('three playing, no device', { state: 'live', playing: 3, title: 'Dune' }),
+    movies('playing, long title', { state: 'live', playing: 1, title: film, device: 'Apple TV' }),
+    movies('playing, nothing named', { state: 'live', playing: 1 }),
+    movies('nothing playing', { state: 'live', playing: 0, movies: 312 }),
+    movies('nothing playing, one movie', { state: 'live', playing: 0, movies: 1 }),
+    movies('nothing playing, library unread', { state: 'live', playing: 0 }),
+    movies('stale, playing', { state: 'stale', playing: 1, title: 'Dune', as_of: old, source: 'Plex' }),
+    movies('stale, long title', { state: 'stale', playing: 1, title: film, as_of: old, source: 'Plex' }),
+    movies('stale, nothing playing', { state: 'stale', playing: 0, as_of: old, source: 'Plex' }),
+    movies('stale, unreadable', { state: 'stale', playing: null, as_of: old, source: 'Plex' }),
+    movies('unavailable', { state: 'unavailable' }),
+    movies('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    movies('unknown', { state: 'unknown' }),
+    movies('loading', { state: 'loading' }),
+    papers('answering', { state: 'live' }),
+    papers('answering, newest known', { state: 'live', newest: 'Water bill March' }),
+    papers('no papers', { state: 'live', papers: 0 }),
+    papers('stale', { state: 'stale', as_of: old, source: 'Paperless' }),
+    papers('unavailable', { state: 'unavailable' }),
+    papers('unavailable, the PC asleep', { state: 'unavailable', pc: 'asleep' }),
+    papers('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    papers('unknown', { state: 'unknown' }),
+    papers('loading', { state: 'loading' }),
+    lists('unreadable', { state: 'live', buy: null, todo: 3 }),
+    lists('to buy and to do', { state: 'live', buy: 12, todo: 3 }),
+    lists('one of each', { state: 'live', buy: 1, todo: 1 }),
+    lists('more than twelve', { state: 'live', buy: 13, todo: 14 }),
+    lists('only to buy', { state: 'live', buy: 2, todo: 0 }),
+    lists('one to buy', { state: 'live', buy: 1, todo: 0 }),
+    lists('only to do, a reminder today', { state: 'live', buy: 0, todo: 5, next_due: now + 10 * min }),
+    lists('one to do', { state: 'live', buy: 0, todo: 1 }),
+    lists('nothing', { state: 'live', buy: 0, todo: 0 }),
+    lists('stale', { state: 'stale', buy: 12, todo: 3, as_of: old, source: 'Pi Hub' }),
+    lists('unavailable', { state: 'unavailable' }),
+    lists('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    lists('unknown', { state: 'unknown' }),
+    lists('loading', { state: 'loading' }),
+    drives('unreadable', { ...two, drives: null }),
+    drives('none connected, copy stopped', { ...two, drives: 0, copy: 'failed' }),
+    drives('one failing', { ...two, failing: 1, copy: 'running' }),
+    drives('two failing', { ...two, failing: 2 }),
+    drives('one wearing out', { ...two, wearing: 1, copy: 'out_of_date' }),
+    drives('two wearing out', { ...two, wearing: 2 }),
+    drives('one, health not reported', { ...two, drives: 1, unreported: 1, copy: 'skipped' }),
+    drives('two, health not reported', { ...two, unreported: 1, copy: 'never' }),
+    drives('one healthy', { ...two, drives: 1, copy: 'ok' }),
+    drives('two healthy, copied today', { ...two, copy: 'ok', copy_at: now - 60 * min }),
+    drives('healthy, movies drive missing', { ...two, movies_drive: false, copy: 'ok' }),
+    drives('stale', { ...two, state: 'stale', as_of: old, source: 'Pi Hub' }),
+    drives('unavailable', { state: 'unavailable' }),
+    drives('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    drives('unknown', { state: 'unknown' }),
+    drives('loading', { state: 'loading' }),
   ];
   const cell = (label, ...children) => { const td = document.createElement('td'); td.setAttribute('role', 'cell'); td.dataset.label = label; td.append(...children); return td; };
   document.querySelector('#sentences tbody').append(...samples.map(([label, state, input]) => {
