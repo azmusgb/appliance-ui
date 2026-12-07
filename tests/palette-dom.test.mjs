@@ -192,3 +192,69 @@ test('on a phone an empty query shows at most eight and the sheet fits the scree
   assert.deepEqual(r, { n: 8, fits: true });
   await page.close();
 });
+
+test('a late higher-ranked source cannot steal the keyboard-selected action', async () => {
+  const page = await open();
+  try {
+    await page.evaluate(() => {
+      window.selectedAction = '';
+      const action = label => ({ kind: 'find', label, run: () => { window.selectedAction = label; } });
+      const palette = AppliancePalette.create({ providers: [
+        { name: 'Quick source', find: q => (q === 'recovery' ? [action('First recovery'), action('Second recovery')] : [action('New query result')]) },
+        { name: 'Late source', find: q => (q === 'recovery' ? new Promise(resolve => { window.releasePaletteSource = resolve; }) : []) },
+      ] });
+      palette.open('recovery');
+      window.testPalette = palette;
+    });
+    const dialog = page.locator('dialog.ui-palette[open]');
+    const input = dialog.getByRole('combobox');
+    await dialog.getByRole('option', { name: 'Second recovery' }).waitFor();
+    await input.press('ArrowDown');
+    assert.equal(await dialog.locator('[aria-selected=true]').textContent(), 'Second recovery');
+    await page.evaluate(() => window.releasePaletteSource([{ kind: 'go', label: 'New higher-ranked page', href: '#new' }]));
+    await settled(page, 'recovery');
+    assert.deepEqual(await dialog.getByRole('option').allTextContents(), ['New higher-ranked page', 'First recovery', 'Second recovery']);
+    const selected = dialog.locator('[aria-selected=true]');
+    assert.equal(await selected.textContent(), 'Second recovery');
+    assert.equal(await input.getAttribute('aria-activedescendant'), await selected.getAttribute('id'));
+    assert.equal(await input.evaluate(el => el === document.activeElement), true);
+    await input.press('Enter');
+    assert.equal(await page.evaluate(() => window.selectedAction), 'Second recovery');
+
+    await page.evaluate(() => window.testPalette.open('recovery'));
+    const second = dialog.getByRole('option', { name: 'Second recovery' });
+    await second.hover();
+    assert.equal(await dialog.locator('[aria-selected=true]').textContent(), 'Second recovery');
+    await input.fill('another query');
+    await settled(page, 'another query');
+    await page.evaluate(() => window.releasePaletteSource([{ kind: 'go', label: 'Stale result', href: '#old' }]));
+    assert.equal(await dialog.getByRole('option', { name: 'Stale result' }).count(), 0);
+    assert.equal(await dialog.locator('[aria-selected=true]').textContent(), 'New query result');
+  } finally {
+    await page.close();
+  }
+});
+
+test('a late source keeps a chosen result inside the phone’s eight-row cap', async () => {
+  const page = await open({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.evaluate(() => {
+      const palette = AppliancePalette.create({ providers: [
+        { name: 'Quick source', find: () => Array.from({ length: 8 }, (_, i) => ({ kind: 'find', label: 'Result ' + (i + 1), href: '#r' + i })) },
+        { name: 'Late source', find: () => new Promise(resolve => { window.releasePaletteSource = resolve; }) },
+      ] });
+      palette.open();
+    });
+    const dialog = page.locator('dialog.ui-palette[open]');
+    await dialog.getByRole('option', { name: 'Result 8' }).waitFor();
+    await dialog.getByRole('combobox').press('ArrowUp');
+    assert.equal(await dialog.locator('[aria-selected=true]').textContent(), 'Result 8');
+    await page.evaluate(() => window.releasePaletteSource([{ kind: 'go', label: 'Late page', href: '#late' }]));
+    await settled(page, '');
+    assert.equal(await dialog.getByRole('option').count(), 8);
+    assert.equal(await dialog.getByRole('option').first().textContent(), 'Late page');
+    assert.equal(await dialog.locator('[aria-selected=true]').textContent(), 'Result 8');
+  } finally {
+    await page.close();
+  }
+});
