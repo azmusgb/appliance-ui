@@ -139,3 +139,23 @@ for (const scheme of ['dark', 'light']) {
     await ctx.close();
   });
 }
+
+for (const scheme of ['dark', 'light']) {
+  // K-06. The track is the well on a plate that is nearly the same grey (1.10:1 dark, 1.19:1 light), so an empty meter
+  // was nearly invisible. It has a 1px edge in the field line (3:1), and the fill inside it keeps its size.
+  test(`drawn (${scheme}): the meter's track has an edge at 3:1 against what it sits on`, async () => {
+    for (const file of ['page.html', 'index.html', 'say.html']) {
+      const { page, ctx } = await open(scheme, file);
+      const r = await page.evaluate(() => {
+        const meter = document.querySelector('.ui-meter');
+        const empty = meter.cloneNode(true); empty.querySelector('i').style.width = '0%'; meter.after(empty);
+        const box = meter.getBoundingClientRect(), fill = meter.querySelector('i').getBoundingClientRect();
+        return { edge: window.m.edge(meter), emptyEdge: window.m.edge(empty), height: box.height, fillHeight: fill.height };
+      });
+      assert.ok(r.edge >= 3, `${scheme} ${file}: the meter's edge is ${r.edge.toFixed(2)}:1 on its plate`);
+      assert.ok(r.emptyEdge >= 3, `${scheme} ${file}: an empty meter's edge is ${r.emptyEdge.toFixed(2)}:1`);
+      assert.equal(r.height, 8, `${file}: the meter is still 8px tall, edge included`);
+      await ctx.close();
+    }
+  });
+}

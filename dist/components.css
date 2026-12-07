@@ -66,7 +66,8 @@
 .ui-field::placeholder{color:var(--ui-muted)}
 .ui-field:disabled{background:var(--ui-surface-2);border-color:var(--ui-line-2);color:var(--ui-muted);cursor:not-allowed}
 .ui-field[aria-invalid="true"]{border-color:var(--ui-bad)}
-.ui-meter{display:block;height:8px;border-radius:var(--ui-r-1);background:var(--ui-surface-2);overflow:hidden}
+/* The track has a 1px field-line edge (2.42): the well on the plate was 1.10:1 dark and 1.19:1 light, so an empty meter was nearly invisible. Border-box keeps it 8px tall. */
+.ui-meter{display:block;box-sizing:border-box;height:8px;border:1px solid var(--ui-field-line);border-radius:var(--ui-r-1);background:var(--ui-surface-2);overflow:hidden}
 .ui-meter>i{display:block;height:100%;border-radius:inherit;background:var(--ui-text)}
 .ui-row{display:flex;align-items:center;gap:calc(var(--ui-space)*3);min-height:var(--ui-target);box-sizing:border-box;padding:calc(var(--ui-space)*2) 0;border-bottom:1px solid var(--ui-line)}
 .ui-row>:first-child{min-width:0;overflow-wrap:anywhere}
@@ -268,4 +269,4 @@
    unknown lamp stays hollow (its ring is a shadow, which the system drops); the meter has an edge and a Highlight fill; a
    swatch keeps the thing's own colour, which is data; the bar under a strip link or a tab shows only on the current
    one; a selected chip takes the system's selection colours, the one place a selected control is a full fill. */
-@media (forced-colors:active){.ui-chip::before,.ui-prov[data-level="live"]::before{background:CanvasText}.ui-chip--unknown::before{box-sizing:border-box;border:1.5px solid CanvasText;background:Canvas}.ui-meter{box-sizing:border-box;border:1px solid CanvasText}.ui-skeleton{outline:1px solid GrayText;outline-offset:-1px}.ui-meter>i{background:Highlight}.ui-swatch{forced-color-adjust:none}.ui-strip a{border-bottom-color:Canvas}.ui-strip a:is([aria-current="page"],[aria-current="true"]){border-bottom-color:Highlight}.ui-tabs>:is(button,a){border-bottom-color:ButtonFace}.ui-tabs>:is(button,a):is([aria-selected="true"],[aria-current="page"]){border-bottom-color:Highlight}.ui-chips :is(a,button):is([aria-pressed="true"],[aria-current="page"],[aria-current="true"]){forced-color-adjust:none;background:Highlight;border-color:Highlight;color:HighlightText}}
+@media (forced-colors:active){.ui-chip::before,.ui-prov[data-level="live"]::before{background:CanvasText}.ui-chip--unknown::before{box-sizing:border-box;border:1.5px solid CanvasText;background:Canvas}.ui-meter{border-color:CanvasText}.ui-skeleton{outline:1px solid GrayText;outline-offset:-1px}.ui-meter>i{background:Highlight}.ui-swatch{forced-color-adjust:none}.ui-strip a{border-bottom-color:Canvas}.ui-strip a:is([aria-current="page"],[aria-current="true"]){border-bottom-color:Highlight}.ui-tabs>:is(button,a){border-bottom-color:ButtonFace}.ui-tabs>:is(button,a):is([aria-selected="true"],[aria-current="page"]){border-bottom-color:Highlight}.ui-chips :is(a,button):is([aria-pressed="true"],[aria-current="page"],[aria-current="true"]){forced-color-adjust:none;background:Highlight;border-color:Highlight;color:HighlightText}}
