@@ -159,3 +159,13 @@ for (const scheme of ['dark', 'light']) {
     }
   });
 }
+
+// K-04. The table in docs/contrast.md lists pairs by hand; this file measures what the stylesheets draw. So that a
+// dimmed state cannot come back unmeasured, no rule may fade a control, field or card that carries words by opacity.
+test('no kit rule fades a button, field, card or check with opacity (a state is drawn from tokens and measured above)', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(path.join(root, 'src/components.css'), 'utf8');
+  const dimmed = [...css.matchAll(/([^{}]+)\{([^{}]*\bopacity:\s*(?!1\b)[\d.]+[^{}]*)\}/g)]
+    .map(m => m[1].trim().split('\n').pop()).filter(sel => /\.ui-(btn|field|result-card|check)/.test(sel));
+  assert.deepEqual(dimmed, [], 'these rules dim text by opacity; draw the state from tokens and add it to the measurements above');
+});

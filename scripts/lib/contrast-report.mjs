@@ -78,6 +78,8 @@ export function contrastReport(t) {
     '- **Text** needs 4.5:1 (WCAG 1.4.3). The build refuses any text pair below it.',
     '- **Non-text** needs 3:1 (WCAG 1.4.11): the focus ring, a field\'s or icon-only button\'s border (`fieldLine`), a lamp\'s dot.',
     '  The build refuses these too.',
+    '- **Drawn states** (hover, busy, disabled, the meter\'s edge) are not rows here: `tests/drawn-states.test.mjs` measures them in a browser from',
+    '  the demo pages, in both themes, as the stylesheets lay them.',
     '- **Display** is the Workshop display\'s own measure (K2 of the display-kit spec): the dark value of each colour taken to',
     '  RGB565 as `tokens.h` packs it (5, 6 and 5 bits, truncated), expanded back to 8 bits by bit replication (the top bits',
     '  repeat into the low ones, so a full channel is 255), and measured. A tint is mixed from those rounded colours and',
