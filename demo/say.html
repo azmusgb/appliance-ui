@@ -103,6 +103,7 @@
     home('list unreadable', { asks: null }),
     home('loading', { loading: true }),
     printer('printing', reading),
+    printer('printing, A45 progress first', { ...reading, headline: 'progress-first' }),
     printer('printing, long name', { state: 'live', status: 'printing', percent: 45, job: long, left_min: 24 }),
     printer('paused', { state: 'live', status: 'paused', percent: 12 }),
     printer('finished, plate to clear', { state: 'live', status: 'finished', job: 'Clip', finished_at: now - 5 * min, plate_ask: true }),

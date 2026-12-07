@@ -3,7 +3,7 @@
 // The same input always gives the same strings: compose reads no clock (the caller passes opts.now) and nothing random.
 // render(h1, composed) writes that into the page's <h1 class="ui-say">, and only when the text changed.
 // compose(input, opts) → { label, sentences: string[] (at most two, each at most 60 characters), loading }
-//   input: { page: "printer", label, reading }
+//   input: { page: "printer", label, reading } (reading.headline: "progress-first" opts in for live printing, A45)
 //        | { page: "home", label, loading? (true before the first read), asks (a whole number; anything else means the list couldn't be read), unread?: string[],
 //            decisions?, conditions?: { tone: "bad"|"warn", title }[], printer?: reading }
 //        | { page: "lab", label, reading: { state, as_of?, source? ("The Mac"), unanswered?, asks (the lab asks the page drew under
@@ -38,6 +38,7 @@
   const NAME_MAX = 16;  // a printer's name longer than this is said as "printer", so every sentence keeps its subject and fits
   const PHRASES = Object.freeze({
     printing: 'The {name} is {p}% through {job}.', printing_nop: 'The {name} is printing {job}.',
+    printing_progress: 'Printing, {p}% complete.', printing_status: 'Printing.',
     eta_both: 'About {left} left, done around {time}.', eta_left: 'About {left} left.', eta_time: 'Done around {time}.',
     paused: 'The {name} is paused at {p}%.', paused_nop: 'The {name} is paused.',
     finished_at: 'The {name} finished {job} at {time}.', finished: 'The {name} finished {job}.', clear_plate: 'Clear the plate.',
@@ -160,14 +161,22 @@
     return who && who.length <= NAME_MAX ? [fill('unanswered', { who }), notRead] : [plain];
   }
 
-  // The printer's sentences. The first always exists and names the printer; the second is said only when it fits.
+  // The first printer sentence always exists. A45's opted-in live headline leaves the name to the faceplate.
   function printer(reading, o) {
     const r = reading && typeof reading === 'object' ? reading : {};
     const name = nameOf(r);
     if (r.state === 'unavailable') return silent(r, fill('unavailable', { name }), fill('printer_not_read', { name }));
     const status = Object.hasOwn(WAS, r.status) ? r.status : null;
     if ((r.state !== 'live' && r.state !== 'stale') || !status) return [fill('unknown', { name })];
-    const p = percentOf(r.percent), job = text(r.job), generic = PHRASES.job_generic;
+    const p = percentOf(r.percent);
+    if (r.state === 'live' && status === 'printing' && r.headline === 'progress-first') {
+      const headline = p == null ? PHRASES.printing_status : fill('printing_progress', { p });
+      const left = duration(r.left_min);
+      const done = stillToCome(o, r.done_at);
+      const estimate = firstFit(left && fill('eta_left', { left }), done && fill('eta_time', { time: done }));
+      return estimate ? [headline, estimate] : [headline];
+    }
+    const job = text(r.job), generic = PHRASES.job_generic;
     // The job's own name where the sentence still fits, else "its print".
     const jobs = (key, vals) => [job ? fill(key, { ...vals, job }) : '', fill(key, { ...vals, job: generic })];
     let first = '';
