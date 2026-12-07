@@ -19,6 +19,8 @@ export function pairs() {
   for (const fg of STATUS) for (const bg of BGS) {
     rows.push(['Text', `${fg} chip (18% tint) on ${bg}`, 4.5, (c, m) => [c[fg][m], mix(c[fg][m], c[bg][m], 0.18)]]);
   }
+  // The confirm step lays the same 16% tint on `surface2` (its own fill) and answers hover with a full `bad` edge, not a deeper tint (a 22% tint was 4.15:1 dark).
+  rows.push(['Text', 'bad on the danger button hovered in a confirm (16% tint over surface2)', 4.5, (c, m) => [c.bad[m], mix(c.bad[m], c.surface2[m], 0.16)]]);
   for (const bg of BGS) {
     rows.push(['Text', `bad danger button (16% tint) on ${bg}`, 4.5, (c, m) => [c.bad[m], mix(c.bad[m], c[bg][m], 0.16)]]);
     rows.push(['Text', `accentText on accentSoft over ${bg}`, 4.5, (c, m) => [c.accentText[m], flatten(c.accentSoft[m], c[bg][m])]]);

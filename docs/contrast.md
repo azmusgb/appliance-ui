@@ -56,6 +56,7 @@ components lay them. A pair is legible only as far as its number here says.
 | Text | unknown chip (18% tint) on bg | 4.5:1 | 5.77 | 5.15 | 6.12 |
 | Text | unknown chip (18% tint) on surface | 4.5:1 | 4.98 | 5.69 | 5.36 |
 | Text | unknown chip (18% tint) on surface2 | 4.5:1 | 4.61 | 4.85 | 4.71 |
+| Text | bad on the danger button hovered in a confirm (16% tint over surface2) | 4.5:1 | 4.69 | 4.93 | 4.73 |
 | Text | bad danger button (16% tint) on bg | 4.5:1 | 5.90 | 5.23 | 6.08 |
 | Text | accentText on accentSoft over bg | 4.5:1 | 7.27 | 5.30 | 7.85 |
 | Text | bad danger button (16% tint) on surface | 4.5:1 | 5.12 | 5.78 | 5.41 |
