@@ -51,14 +51,18 @@ export function planSync(c, from, to, { display = false } = {}) {
   const branch = `kit-sync-${to}`, wt = WORKTREE;
   const subject = `chore: sync appliance-ui kit to v${to}`;
   const git = (...a) => ({ text: ['git', '-C', wt, ...a.map(x => /\s/.test(x) ? JSON.stringify(x) : x)].join(' '), argv: ['git', '-C', wt, ...a] });
+  const palette = display && c.name === 'bambuhelper-smart-display' && c.folder === 'assets/ui';
+  const palettePath = 'firmware/platform/ui/display_palette.h';
+  const generatePalette = ['python3', '-I', 'scripts/generate_display_palette.py'];
   const commands = [
     { text: `wt new ${c.name} ${branch}`, argv: ['wt', 'new', c.name, branch], capture: true },
     { text: `node scripts/sync.mjs ${wt} --dir ${c.folder}${display ? ' --display' : ''}`,
       argv: [process.execPath, path.join(root, 'scripts/sync.mjs'), wt, '--dir', c.folder, ...(display ? ['--display'] : [])] },
+    ...(palette ? [{ text: `in ${wt}: ${generatePalette.join(' ')}`, argv: generatePalette, cwd: wt }] : []),
     c.check
       ? { text: `in ${wt}: ${c.check}`, argv: c.check.trim().split(/\s+/), cwd: wt }
       : { text: NO_CHECK, argv: null },
-    git('add', '--', c.folder),
+    git('add', '--', c.folder, ...(palette ? [palettePath] : [])),
     { text: `git -C ${wt} commit -m ${JSON.stringify(subject)} -m ${JSON.stringify(COAUTHOR)}`,
       argv: ['git', '-C', wt, 'commit', '-m', subject, '-m', COAUTHOR] },
     git('push', '-u', 'origin', branch),
