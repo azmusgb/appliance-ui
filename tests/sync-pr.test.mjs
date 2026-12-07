@@ -126,3 +126,15 @@ test('--pr refuses a repo basename that is not safe, and a newer copy (exit 2)',
   const r = node([sync, repo, '--dir', 'web/ui', '--pr', '--dry-run']);
   assert.equal(r.status, 2); assert.match(r.stderr, /9\.0\.0/);
 });
+
+test('the workshop display sync regenerates and stages its derived palette before committing', () => {
+  const display = { name: 'bambuhelper-smart-display', folder: 'assets/ui', check: 'python3 -I assets/ui/verify.py assets/ui' };
+  const { commands } = planSync(display, '2.37.0', '2.42.0', { display: true });
+  const step = arg => commands.findIndex(c => c.argv?.includes(arg));
+  const generate = step('scripts/generate_display_palette.py');
+  assert.ok(generate > step('--display'));
+  assert.equal(commands[generate].cwd, '<worktree>');
+  assert.ok(generate < step('assets/ui/verify.py') && step('assets/ui/verify.py') < step('add'));
+  assert.deepEqual(commands[step('add')].argv.slice(-3), ['--', 'assets/ui', 'firmware/platform/ui/display_palette.h']);
+  assert.ok(!planSync(pi, '2.41.2', '2.42.0').steps.some(s => s.includes('display_palette')));
+});
