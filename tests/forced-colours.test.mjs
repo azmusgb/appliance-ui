@@ -92,3 +92,29 @@ for (const scheme of ['dark', 'light']) {
     await ctx.close();
   });
 }
+
+// Audit of 5 Dec 2026, K-05: the rail's attention dot and the skeleton are fills, and a fill the system repaints is the
+// page's colour: both vanished.
+for (const scheme of ['dark', 'light']) {
+  test(`forced colours (${scheme}): the rail's attention dot and the skeleton are still drawn`, async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 800 }, forcedColors: 'active', colorScheme: scheme, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    await page.goto(pathToFileURL(path.join(root, 'demo/shell.html')).href);
+    const dot = await page.evaluate(() => {
+      const badge = document.querySelector('.ui-rail-badge');
+      badge.dataset.dot = ''; badge.textContent = '';
+      const probe = document.body.appendChild(document.createElement('i')); probe.style.background = 'Canvas';
+      return { canvas: getComputedStyle(probe).backgroundColor, bg: getComputedStyle(badge).backgroundColor };
+    });
+    assert.notEqual(dot.bg, dot.canvas, 'the rail\'s attention dot is not painted as the page (Canvas)');
+    await page.goto(pathToFileURL(path.join(root, 'demo/index.html')).href);
+    const sk = await page.evaluate(() => {
+      const s = getComputedStyle(document.querySelector('.ui-skeleton'));
+      const probe = document.body.appendChild(document.createElement('i')); probe.style.background = 'Canvas';
+      return { canvas: getComputedStyle(probe).backgroundColor, edge: s.outlineStyle + ' ' + s.outlineWidth, edgeColor: s.outlineColor };
+    });
+    assert.equal(sk.edge, 'solid 1px', 'the skeleton has an edge, so loading is not an empty gap');
+    assert.notEqual(sk.edgeColor, sk.canvas, 'and its edge is not the page\'s colour');
+    await ctx.close();
+  });
+}
