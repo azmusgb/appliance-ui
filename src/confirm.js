@@ -35,18 +35,19 @@
     const yes = el('button', `ui-btn ${danger ? 'ui-btn--danger' : 'ui-btn--primary'}`, words);
     yes.type = 'button';
 
-    if (challenge && typeof challenge === 'string') {
-      const promptText = ` Type "${challenge}" to confirm:`;
+    if (typeof challenge === 'string' && challenge.trim()) {
+      const target = challenge.trim();
+      const promptText = ` Type "${target}" to confirm:`;
       what.textContent = o.what + promptText;
       input = el('input', 'ui-field ui-confirm__input');
       input.type = 'text';
       input.autocomplete = 'off';
       input.spellcheck = false;
-      input.setAttribute('aria-label', `Type ${challenge} to confirm`);
+      input.setAttribute('aria-label', `Type ${target} to confirm`);
       yes.disabled = true;
 
       input.addEventListener('input', () => {
-        yes.disabled = input.value.trim() !== challenge.trim();
+        yes.disabled = input.value.trim() !== target;
       });
       input.addEventListener('keydown', e => {
         if (e.key === 'Enter' && !yes.disabled) {
@@ -77,7 +78,7 @@
       open.delete(trigger);
       box.remove();
       trigger.removeAttribute('aria-expanded');
-      if (typeof trigger.focus === 'function') trigger.focus();
+      if (trigger.isConnected !== false && typeof trigger.focus === 'function') trigger.focus();
       settle(answer);
     };
     yes.addEventListener('click', () => close(true));
@@ -93,7 +94,8 @@
   }
 
   function askTyped(trigger, opts) {
-    const challenge = (opts && typeof opts.challenge === 'string') ? opts.challenge : 'CONFIRM';
+    const raw = (opts && typeof opts.challenge === 'string') ? opts.challenge.trim() : '';
+    const challenge = raw || 'CONFIRM';
     return buildConfirm(trigger, opts, challenge);
   }
 

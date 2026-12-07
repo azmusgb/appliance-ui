@@ -10,7 +10,7 @@ import { releasesBetween } from './changelog.mjs';
 // that needs a consumer change.
 const KITS = new Set(['web', 'display']);
 
-function appliesTo(audience, kit, name) {
+export function appliesTo(audience, kit, name) {
   if (!audience || audience === 'all') return true;
   const targets = audience.split(',').map(s => s.trim());
   return targets.some(t => (KITS.has(t) ? !kit || kit === t : !name || name === t));

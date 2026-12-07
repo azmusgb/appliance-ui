@@ -258,3 +258,29 @@ test('a late source keeps a chosen result inside the phone’s eight-row cap', a
     await page.close();
   }
 });
+
+test('closing the palette while an async confirm is pending cancels the action', async () => {
+  const page = await open();
+  try {
+    await page.evaluate(() => {
+      window.ranAfterClose = false;
+      const palette = AppliancePalette.create({
+        confirm: () => new Promise(resolve => { window.resolveConfirm = resolve; }),
+        providers: [{ name: 'Actions', find: () => [{ kind: 'do', label: 'Restart Pi', confirm: 'Restart?', run: () => { window.ranAfterClose = true; } }] }],
+      });
+      palette.open();
+      window.testPalette = palette;
+    });
+    const dialog = page.locator('dialog.ui-palette[open]');
+    await dialog.getByRole('option', { name: 'Restart Pi' }).waitFor();
+    await dialog.getByRole('combobox').press('Enter');
+    await page.evaluate(() => {
+      window.testPalette.close();
+      window.resolveConfirm(true);
+    });
+    await page.waitForTimeout(50);
+    assert.equal(await page.evaluate(() => window.ranAfterClose), false);
+  } finally {
+    await page.close();
+  }
+});

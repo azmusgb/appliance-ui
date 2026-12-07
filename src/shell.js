@@ -62,8 +62,12 @@
     b.textContent = text;
     if (dot) b.dataset.dot = '';
     else if (text === '99+') b.dataset.short = '9+';
-    b.setAttribute('role', 'img');
-    if (say) b.setAttribute('aria-label', say);
+    if (say) {
+      b.setAttribute('role', 'img');
+      b.setAttribute('aria-label', say);
+    } else {
+      b.setAttribute('aria-hidden', 'true');
+    }
     link.appendChild(b);
   }
 

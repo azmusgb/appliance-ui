@@ -203,7 +203,7 @@
     const ul = el(doc, 'ul', o.dense ? 'ui-needs ui-needs--dense' : 'ui-needs');
     const shown = o.max > 0 ? list.slice(0, o.max) : list;
     for (const it of shown) ul.append(render(it, o));
-    const more = o.more && shown.length < list.length ? safeLink(o.more.href, { resolve: l => l, here: hereOf(o, doc) }) : null;
+    const more = o.more && shown.length < list.length ? safeLink(o.more.href, { here: hereOf(o, doc) }) : null;
     if (more) {
       const li = el(doc, 'li', 'ui-needs__more');
       const a = el(doc, 'a', null, o.more.label);
@@ -217,7 +217,7 @@
   // ---- Decisions (2.27.0) ----
   let seq = 0;
   const text = (key, v) => (Object.hasOwn(PHRASES, key) ? PHRASES[key] : '')
-    .replace('{n}', () => v).replace('{answer}', () => v).replace('{text}', () => v);
+    .replace(/\{(n|answer|text)\}/g, () => v);
 
   // Provenance (2.33, Pi Hub A35 §7.1): one label saying where a fact came from, so every page says it one way.
   // level: live | reported | checked | imported | owner | unavailable (with no `when`: never reported). Only `live` draws
@@ -428,7 +428,7 @@
     const group = {
       recorded(li, answer) {
         const next = li.nextElementSibling || li.previousElementSibling;
-        const focusNext = next && next.querySelector('input,button,textarea');
+        const focusNext = next && next.querySelector('input:not(:disabled),button:not(:disabled),textarea:not(:disabled)');
         li.remove();
         const left = ul.children.length;
         title.textContent = text('decisions_heading', left);

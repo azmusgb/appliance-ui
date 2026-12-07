@@ -98,6 +98,12 @@ test('badge: shown with a name for assistive tech, bare warn number (no accent p
     return b && { text: b.textContent, dot: Object.hasOwn(b.dataset, 'dot'), say: b.getAttribute('aria-label'), w: b.getBoundingClientRect().width };
   });
   assert.deepEqual(dot, { text: '', dot: true, say: '3D print running, 42%', w: 8 });
+  await page.evaluate(() => ApplianceShell.setBadge(document.querySelector('.ui-rail'), 'home', { dot: true }));
+  const silentDot = await page.evaluate(() => {
+    const b = document.querySelector('[data-area="home"] .ui-rail-badge');
+    return b && { role: b.getAttribute('role'), label: b.getAttribute('aria-label'), hidden: b.getAttribute('aria-hidden') };
+  });
+  assert.deepEqual(silentDot, { role: null, label: null, hidden: 'true' }, 'an unnamed dot is decorative, never an unnamed role="img"');
   await page.close();
 });
 

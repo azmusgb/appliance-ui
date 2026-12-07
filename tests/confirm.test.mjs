@@ -129,3 +129,24 @@ test('askTyped requires matching exact typed challenge before confirming (A30 Ph
   assert.equal(r.resolved, true);
   await page.close();
 });
+
+test('askTyped with an empty or whitespace challenge falls back to CONFIRM', async () => {
+  const page = await open();
+  const r = await page.evaluate(async () => {
+    const b = document.getElementById('pi');
+    window.p = ApplianceConfirm.askTyped(b, { what: 'Reset?', challenge: '   ' });
+    const box = document.querySelector('.ui-confirm');
+    const input = box.querySelector('input.ui-confirm__input');
+    const yes = box.querySelector('button.ui-btn--danger');
+    input.value = '   ';
+    input.dispatchEvent(new Event('input'));
+    const afterSpaces = yes.disabled;
+    input.value = 'CONFIRM';
+    input.dispatchEvent(new Event('input'));
+    const afterConfirm = yes.disabled;
+    yes.click();
+    return { hasInput: !!input, afterSpaces, afterConfirm, resolved: await window.p };
+  });
+  assert.deepEqual(r, { hasInput: true, afterSpaces: true, afterConfirm: false, resolved: true });
+  await page.close();
+});

@@ -249,7 +249,7 @@ class Picker {
     char buf[kTextMax + 1];
     for (int k = 0; k < n; k++) {
       const size_t len = tl[k].len < kTextMax ? tl[k].len : kTextMax;
-      std::memcpy(buf, o.label + tl[k].start, len);
+      if (o.label && len) std::memcpy(buf, o.label + tl[k].start, len);
       buf[len] = '\0';
       c.text(x, top + ascent(kFont) + k * lineHeight(kFont), buf, kFont, selected ? UI_COLOR_ACCENT_TEXT : UI_COLOR_TEXT, bg);
     }

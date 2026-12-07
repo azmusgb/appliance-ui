@@ -6,6 +6,7 @@
 #include "ageline.h"
 #include "button.h"
 #include "canvas.h"
+#include "chip.h"
 #include "reading.h"
 #include "text.h"
 
