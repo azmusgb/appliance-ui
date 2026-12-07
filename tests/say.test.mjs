@@ -569,3 +569,21 @@ test('named or not, every unavailable sentence fits and the same input gives the
     assert.ok(a.length >= 1 && a.length <= 2 && a.every(s => s.length > 0 && s.length <= 60), JSON.stringify(a));
   }
 });
+
+test('A45: an opted-in live Printer headline uses progress and one usable estimate, not the job name', () => {
+  const reading = { state: 'live', status: 'printing', percent: 45.4, job: 'Rift10 pair70', left_min: 376, done_at: now + 376 * 60000, headline: 'progress-first' };
+  for (const job of [reading.job, 'A Rift job whose name is much longer than a sixty-character sentence', undefined])
+    assert.deepEqual(P({ ...reading, job }), ['Printing, 45% complete.', 'About 6 h 16 min left.']);
+  assert.deepEqual(P({ ...reading, percent: 0, left_min: null, done_at: now + 60000 }), ['Printing, 0% complete.', 'Done around 04:07.']);
+  for (const percent of [undefined, '40', NaN, -1, 101])
+    assert.deepEqual(P({ ...reading, percent, left_min: 0, done_at: now - 60000 }), ['Printing.']);
+  assert.deepEqual(P({ ...reading, left_min: null, done_at: null }), ['Printing, 45% complete.']);
+});
+
+test('A45: the opt-in does not change other Printer states or Home', () => {
+  for (const fixture of fixtures.filter(x => x.state !== 'live' || x.status !== 'printing'))
+    assert.deepEqual(P({ ...fixture, headline: 'progress-first' }), P(fixture));
+  const opts = { now, clock, ago };
+  const input = { page: 'home', asks: 0, printer: fixtures[0] };
+  assert.deepEqual(compose({ ...input, printer: { ...input.printer, headline: 'progress-first' } }, opts), compose(input, opts));
+});

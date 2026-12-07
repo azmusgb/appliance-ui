@@ -162,6 +162,10 @@ ApplianceSay.render(h1, composed)             → void   (writes the spans; no-o
 - **Printer.** Printing: "The X2D is {p}% through {job}." + "About {left} left, done around {time}." Paused: "The X2D
   is paused at {p}%." Finished: "The X2D finished {job} at {time}." + "Clear the plate." only when the plate ask
   exists. Failed: "The X2D stopped at {p}%." Idle: "The X2D is idle." + "Its last print finished {when}." when known.
+  - **Pi Hub A45, dedicated Printer opt-in only:** `reading.headline: "progress-first"` applies to live printing only.
+    Say “Printing, 45% complete.” or “Printing.” without valid progress, followed by a valid reported duration, else
+    a usable future finish time, else no second sentence. Keep the complete readable job title in the plate. The
+    legacy default, Home, and all other states are unchanged.
 - **Other pages** get their sentence in the PR that moves them, written to rules 1 to 7 and shown in that PR's
   screenshots. Starting points (my call, not decided): Health "The Pi is at 71 °C and slowed itself at 5:47 PM.";
   Backups "The last backup finished at 3:02 AM."; Internet "The internet is fine and ad blocking is on."; Lists

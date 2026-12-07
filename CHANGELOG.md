@@ -6,6 +6,9 @@ One heading per kit release, newest first: `## X.Y.Z — skippable` or `## X.Y.Z
 look at the diff). Releases at or below 2.7.0 were never classified. The drift check treats them, and any release
 missing here, as unclassified, so list every release, even a trivial one. When unsure, write "needs consumer change".
 
+## 2.41.2 — skippable
+Pi Hub A45: the dedicated Printer may opt in by passing `reading.headline: "progress-first"`. Only live printing changes: current progress, then one usable time estimate; the job title stays on the faceplate. Existing calls and other states are unchanged.
+
 ## 2.41.1 — skippable
 Fix the shared search palette: a result selected with the keyboard or pointer stays selected when slower providers answer the same query. The phone still shows at most eight suggestions for an empty query, keeping the selected one visible if a late arrival would otherwise displace it. Typing a new query starts a fresh selection; existing consumers need no code change.
 
