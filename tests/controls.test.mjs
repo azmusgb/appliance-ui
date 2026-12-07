@@ -24,7 +24,7 @@ test('a danger button is the well with its word in bad at rest; the tint is for 
   assert.ok(rest, 'the danger rule exists');
   assert.match(rest[1], /color:var\(--ui-bad\)/);
   assert.doesNotMatch(rest[1], /background|border/, 'no tint at rest');
-  assert.match(css, /\.ui-btn--danger:not\(:disabled,\[aria-disabled="true"\]\):hover,\.ui-confirm \.ui-btn--danger\{background:color-mix\(in srgb,var\(--ui-bad\) 16%,transparent\)/);
+  assert.match(css, /\.ui-btn--danger:not\(:disabled,\[aria-disabled="true"\],\[aria-busy="true"\]\):hover,\.ui-confirm \.ui-btn--danger\{background:color-mix\(in srgb,var\(--ui-bad\) 16%,transparent\)/);
   assert.match(read('docs/contrast.md'), /bad on surface2 \| 4\.5:1/, 'the resting pair is measured');
 });
 

@@ -79,3 +79,63 @@ for (const scheme of ['dark', 'light']) {
     await ctx.close();
   });
 }
+
+for (const scheme of ['dark', 'light']) {
+  // K-03. Words a person must read (a busy button's "Sending…", a loading card's lines) are 4.5:1 and are not dimmed by
+  // opacity. A control that is truly disabled is exempt from WCAG 1.4.3, but the kit keeps it legible at 3:1 and drawn
+  // as unavailable (muted word, not-allowed cursor), still without opacity.
+  test(`drawn (${scheme}): busy controls and the loading card keep their words at 4.5:1, with no opacity`, async () => {
+    const { page, ctx } = await open(scheme, 'index.html');
+    const r = await page.evaluate(() => {
+      const out = {};
+      const add = (name, el) => { out[name] = { ratio: window.m.drawn(el), opacity: window.m.opacity(el) }; };
+      const busy = cls => { const b = document.createElement('button'); b.className = 'ui-btn ' + cls; b.textContent = 'Sending…'; b.setAttribute('aria-busy', 'true'); document.querySelector('.actions').append(b); return b; };
+      add('busy default (the demo\'s Recording…)', document.querySelector('.ui-btn[aria-busy="true"]'));
+      add('busy primary', busy('ui-btn--primary'));
+      add('busy ghost', busy('ui-btn--ghost'));
+      add('busy danger', busy('ui-btn--danger'));
+      return out;
+    });
+    const chat = await open(scheme, 'chat.html');
+    Object.assign(r, await chat.page.evaluate(() => {
+      const out = {};
+      for (const el of document.querySelectorAll('.ui-result-card--loading > *')) out['loading card ' + el.tagName.toLowerCase()] = { ratio: window.m.drawn(el), opacity: window.m.opacity(el.parentElement) };
+      return out;
+    }));
+    const conf = await open(scheme, 'page.html');
+    Object.assign(r, await conf.page.evaluate(async () => {
+      const stop = document.getElementById('stop');
+      stop.click();
+      const b = await new Promise(res => { const t = setInterval(() => { const x = document.querySelector('.ui-confirm .ui-btn--danger'); if (x) { clearInterval(t); res(x); } }, 10); });
+      b.setAttribute('aria-busy', 'true');
+      return { 'busy danger in a confirm': { ratio: window.m.drawn(b), opacity: window.m.opacity(b) } };
+    }));
+    await conf.page.hover('.ui-confirm .ui-btn--danger');
+    const hovered = await conf.page.evaluate(() => window.m.drawn(document.querySelector('.ui-confirm .ui-btn--danger')));
+    r['busy danger in a confirm, hovered'] = { ratio: hovered, opacity: 1 };
+    for (const [name, v] of Object.entries(r)) {
+      assert.ok(v.ratio >= 4.5, `${scheme}: ${name} is ${v.ratio.toFixed(2)}:1`);
+      assert.equal(v.opacity, 1, `${scheme}: ${name} is not dimmed by opacity`);
+    }
+    await ctx.close(); await chat.ctx.close(); await conf.ctx.close();
+  });
+
+  test(`drawn (${scheme}): a disabled button and a disabled field stay legible at 3:1, with no opacity`, async () => {
+    const { page, ctx } = await open(scheme, 'index.html');
+    const r = await page.evaluate(() => {
+      const out = {};
+      const add = (name, el) => { out[name] = { ratio: window.m.drawn(el), opacity: window.m.opacity(el), cursor: getComputedStyle(el).cursor }; };
+      const btn = document.createElement('button'); btn.className = 'ui-btn'; btn.textContent = 'Restart'; btn.disabled = true; document.querySelector('.actions').append(btn);
+      const ghost = document.createElement('button'); ghost.className = 'ui-btn ui-btn--ghost'; ghost.textContent = 'Cancel'; ghost.disabled = true; document.querySelector('.actions').append(ghost);
+      const field = document.createElement('input'); field.className = 'ui-field'; field.value = 'Locked'; field.disabled = true; document.querySelector('.actions').append(field);
+      add('disabled button', btn); add('disabled ghost button', ghost); add('disabled primary (the demo\'s Save code)', document.querySelector('.ui-btn--primary:disabled')); add('disabled field', field);
+      return out;
+    });
+    for (const [name, v] of Object.entries(r)) {
+      assert.ok(v.ratio >= 3, `${scheme}: ${name} is ${v.ratio.toFixed(2)}:1`);
+      assert.equal(v.opacity, 1, `${scheme}: ${name} is not dimmed by opacity`);
+      assert.equal(v.cursor, 'not-allowed', `${scheme}: ${name} says it is unavailable`);
+    }
+    await ctx.close();
+  });
+}

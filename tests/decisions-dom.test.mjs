@@ -460,20 +460,21 @@ test('2.35.0: the Decisions title takes the ui-section heading style', async () 
   await page.close();
 });
 
-// Audit rank 9: a busy button looks waiting (dimmed, not-allowed, no hover change).
-test('2.35.0: .ui-btn[aria-busy="true"] is dimmed, not-allowed and ignores hover', async () => {
+// Audit rank 9: a busy button looks waiting (not-allowed, no hover change); since 2.42 it is drawn (the well, muted word, dashed edge), not dimmed.
+test('2.35.0: .ui-btn[aria-busy="true"] is drawn as waiting, not-allowed and ignores hover', async () => {
   const page = await open();
   await page.evaluate(() => {
     const b = document.createElement('button'); b.className = 'ui-btn'; b.id = 'busy'; b.type = 'button'; b.textContent = 'Recording'; b.setAttribute('aria-busy', 'true');
     const n = document.createElement('button'); n.className = 'ui-btn'; n.id = 'idle'; n.type = 'button'; n.textContent = 'Record';
     document.getElementById('host').append(b, n);
   });
-  const st = () => page.evaluate(() => { const s = getComputedStyle(document.getElementById('busy')); return { opacity: s.opacity, cursor: s.cursor, bg: s.backgroundColor }; });
+  const st = () => page.evaluate(() => { const s = getComputedStyle(document.getElementById('busy')); return { opacity: s.opacity, cursor: s.cursor, bg: s.backgroundColor, edge: s.borderTopStyle }; });
   const before = await st();
   await page.hover('#busy');
   const after = await st();
   assert.equal(before.cursor, 'not-allowed');
-  assert.ok(Number(before.opacity) < 1, 'dimmed');
+  assert.equal(before.opacity, '1', 'not dimmed: its word is drawn at full strength');
+  assert.equal(before.edge, 'dashed', 'waiting is shown by a dashed edge');
   assert.equal(after.bg, before.bg, 'no hover change');
   await page.hover('#idle');
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('idle')).opacity), '1');
