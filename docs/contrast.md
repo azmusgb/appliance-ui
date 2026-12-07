@@ -1,4 +1,4 @@
-# Measured contrast (appliance-ui 2.41.2)
+# Measured contrast (appliance-ui 2.42.0)
 
 Generated from `tokens.json` by `npm run contrast`; do not edit. Ratios are WCAG 2 contrast. Tints are measured as the
 components lay them. A pair is legible only as far as its number here says.
@@ -6,6 +6,8 @@ components lay them. A pair is legible only as far as its number here says.
 - **Text** needs 4.5:1 (WCAG 1.4.3). The build refuses any text pair below it.
 - **Non-text** needs 3:1 (WCAG 1.4.11): the focus ring, a field's or icon-only button's border (`fieldLine`), a lamp's dot.
   The build refuses these too.
+- **Drawn states** (hover, busy, disabled, the meter's edge) are not rows here: `tests/drawn-states.test.mjs` measures them in a browser from
+  the demo pages, in both themes, as the stylesheets lay them.
 - **Display** is the Workshop display's own measure (K2 of the display-kit spec): the dark value of each colour taken to
   RGB565 as `tokens.h` packs it (5, 6 and 5 bits, truncated), expanded back to 8 bits by bit replication (the top bits
   repeat into the low ones, so a full channel is 255), and measured. A tint is mixed from those rounded colours and
@@ -56,6 +58,7 @@ components lay them. A pair is legible only as far as its number here says.
 | Text | unknown chip (18% tint) on bg | 4.5:1 | 5.77 | 5.15 | 6.12 |
 | Text | unknown chip (18% tint) on surface | 4.5:1 | 4.98 | 5.69 | 5.36 |
 | Text | unknown chip (18% tint) on surface2 | 4.5:1 | 4.61 | 4.85 | 4.71 |
+| Text | bad on the danger button hovered in a confirm (16% tint over surface2) | 4.5:1 | 4.69 | 4.93 | 4.73 |
 | Text | bad danger button (16% tint) on bg | 4.5:1 | 5.90 | 5.23 | 6.08 |
 | Text | accentText on accentSoft over bg | 4.5:1 | 7.27 | 5.30 | 7.85 |
 | Text | bad danger button (16% tint) on surface | 4.5:1 | 5.12 | 5.78 | 5.41 |
