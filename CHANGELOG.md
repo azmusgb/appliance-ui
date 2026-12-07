@@ -6,6 +6,9 @@ One heading per kit release, newest first: `## X.Y.Z — skippable` or `## X.Y.Z
 look at the diff). Releases at or below 2.7.0 were never classified. The drift check treats them, and any release
 missing here, as unclassified, so list every release, even a trivial one. When unsure, write "needs consumer change".
 
+## 2.42.0 — skippable
+Contrast and forced colours (kit audit, 5 Dec 2026, K-01 to K-06). **Forced colours:** the palette's selected result takes `Highlight` and `HighlightText` (hint and area included) and the others a `Canvas` edge, so the keyboard's place is visible in a contrast theme; the rail's attention dot is `CanvasText`; the skeleton has a 1px `GrayText` outline. **Danger in a confirm:** hover answers with a full `bad` edge on the same 16% tint, not a 22% tint (the word was 4.15:1 dark, 4.45:1 light); a row for the pairing is in `docs/contrast.md`. **Busy and disabled:** drawn, no longer dimmed by opacity. A busy button (`aria-busy`) is the well with muted text and a dashed edge (the word was as low as 2.95:1); a disabled button and `ui-field` keep their fill with muted text (field: the well and a `--ui-line-2` edge) and a not-allowed cursor; `ui-result-card--loading` keeps its dashed edge and full-strength text. The rules that undid hover on a busy button are gone: busy is left out of the hover rules. **Meter:** the track has a 1px `--ui-field-line` edge (the track was 1.10:1 dark, 1.19:1 light on its plate), inside the same 8px. Nothing is renamed and no markup changes. A consumer that dimmed its own busy or disabled controls may take these.
+
 ## 2.41.2 — skippable
 Pi Hub A45: the dedicated Printer may opt in by passing `reading.headline: "progress-first"`. Only live printing changes: current progress, then one usable time estimate; the job title stays on the faceplate. Existing calls and other states are unchanged.
 
