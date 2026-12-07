@@ -110,7 +110,7 @@ test('empty input never throws: an unknown page is empty, a printer with no read
 });
 
 test('every sentence is at most 60 characters, and the same input gives the same string', () => {
-  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures], [M, moviesFixtures], [A, papersFixtures], [T, listsFixtures], [D, drivesFixtures], [G, lightsFixtures], [N, internetFixtures], [W, weatherFixtures]]) for (const f of list) {
+  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures], [M, moviesFixtures], [A, papersFixtures], [T, listsFixtures], [D, drivesFixtures], [G, lightsFixtures], [N, internetFixtures], [W, weatherFixtures], [S, healthFixtures], [B, backupsFixtures], [V, versionsFixtures], [E, alertsFixtures], [U, automationsFixtures], [C, missionsFixtures]]) for (const f of list) {
     const a = say(f), b = say(f);
     assert.deepEqual(a, b);
     assert.ok(a.length <= 2, JSON.stringify(a));
@@ -125,7 +125,7 @@ test('count and duration', () => {
 
 test('PHRASES is frozen and every sentence template ends in a full stop', () => {
   assert.ok(Object.isFrozen(PHRASES));
-  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name', 'title_generic', 'plex_name', 'paperless_name', 'thing_one', 'thing_many', 'lists_name', 'drives_name', 'homebridge_name', 'net_name', 'weather_name'].includes(k)) assert.ok(v.endsWith('.'), k);
+  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name', 'title_generic', 'plex_name', 'paperless_name', 'thing_one', 'thing_many', 'lists_name', 'drives_name', 'homebridge_name', 'net_name', 'weather_name', 'pi_name', 'health_name', 'backrest_name', 'backups_name', 'versions_name', 'alerts_name', 'automations_name', 'missions_name'].includes(k)) assert.ok(v.endsWith('.'), k);
 });
 
 // ---- Print lab (kit-owed K3a; plan 2026-11-30-k3a-workshop-sentences) ----
@@ -575,6 +575,291 @@ test('weather: stale keeps the last temperature in past tense; unavailable, unkn
   for (const reading of [{ state: 'unknown', temp: 68 }, undefined, {}, 'live'])
     assert.deepEqual(W(reading), ["The weather hasn't reported yet."]);
   assert.deepEqual(compose({ page: 'weather', label: 'Weather', reading: { state: 'loading' } }), { label: 'Weather', sentences: [], loading: true });
+});
+
+// ---- Health (kit-owed K3d; plan 2026-12-07-k3d-system-sentences) ----
+const S = (reading, o = {}) => compose({ page: 'health', label: 'Health', reading }, { now, clock, ago, ...o }).sentences;
+const healthFixtures = [
+  { state: 'live', temp: 71, slowed: 'earlier', slowed_at: now - 3600000 },
+  { state: 'live', temp: 82, slowed: 'now', power: 'problem' },
+  { state: 'live', temp: 71, slowed: 'earlier' },
+  { state: 'live', temp: 58, power: 'problem', services_failed: 2 },
+  { state: 'live', temp: 52, check_passed: true },
+  { state: 'live', temp: 52, services_failed: 1, check_failed: 2 },
+  { state: 'live', temp: 52, check_failed: 1 },
+  { state: 'live', slowed: 'now' },
+  { state: 'live', slowed: 'earlier', slowed_at: now - 3600000 },
+  { state: 'live', power: 'problem' },
+  { state: 'live', services_failed: 2, check_failed: 1 },
+  { state: 'live', check_passed: true },
+  { state: 'live' },
+  { state: 'stale', temp: 71, as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'stale', as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('health: temperature, throttling, power, services and self-check', () => {
+  // Spec starting point: "The Pi is at 71 °C and slowed itself at 5:47 PM."
+  assert.deepEqual(S({ state: 'live', temp: 71.2, slowed: 'earlier', slowed_at: now - 3600000 }, { clock: () => '5:47 PM' }),
+    ['The Pi is at 71 °C and slowed itself at 5:47 PM.']);
+  assert.deepEqual(S({ state: 'live', temp: 71, slowed: 'earlier', slowed_at: now - 3600000 }),
+    ['The Pi is at 71 °C and slowed itself at 03:06.']);
+  assert.deepEqual(S({ state: 'live', temp: 71, slowed: 'earlier', slowed_at: now - 2 * 86400000 }),
+    ['The Pi is at 71 °C and slowed itself earlier.']);
+  assert.deepEqual(S({ state: 'live', temp: 82, slowed: 'now', power: 'problem', services_failed: 1 }),
+    ['The Pi is at 82 °C and slowing itself.', 'It also has a power problem.']);
+  assert.deepEqual(S({ state: 'live', temp: 58, power: 'problem', services_failed: 2 }),
+    ['The Pi is at 58 °C with a power problem.', 'Two services have failed.']);
+  assert.deepEqual(S({ state: 'live', temp: 52, services_failed: 1, check_failed: 2, check_passed: false }),
+    ['The Pi is at 52 °C.', 'One service has failed.']);
+  assert.deepEqual(S({ state: 'live', temp: 52, check_failed: 3 }),
+    ['The Pi is at 52 °C.', 'Three self-checks failed.']);
+  assert.deepEqual(S({ state: 'live', temp: 52, check_passed: true }),
+    ['The Pi is at 52 °C.', 'The last self-check passed.']);
+  assert.deepEqual(S({ state: 'live', temp: 52 }), ['The Pi is at 52 °C.']);
+});
+test('health: missing temperature still reports throttling, power, services or self-check; nothing usable is unreadable', () => {
+  assert.deepEqual(S({ state: 'live', temp: NaN, slowed: 'now' }), ['The Pi is slowing itself.']);
+  assert.deepEqual(S({ state: 'live', slowed: 'earlier', slowed_at: now - 3600000 }), ['The Pi slowed itself at 03:06.']);
+  assert.deepEqual(S({ state: 'live', slowed: 'earlier' }), ['The Pi slowed itself earlier.']);
+  assert.deepEqual(S({ state: 'live', power: 'problem', check_failed: 1 }), ['The Pi has a power problem.', 'One self-check failed.']);
+  assert.deepEqual(S({ state: 'live', services_failed: 2, check_failed: 1 }), ['Two services have failed.', 'One self-check failed.']);
+  assert.deepEqual(S({ state: 'live', check_failed: 1 }), ['One self-check failed.']);
+  assert.deepEqual(S({ state: 'live', check_passed: true }), ['The last self-check passed.']);
+  // Invalid failed counts prevent claiming the self-check passed, and out-of-range temps are ignored.
+  assert.deepEqual(S({ state: 'live', temp: 52, services_failed: 'bad', check_passed: true }), ['The Pi is at 52 °C.']);
+  for (const temp of [undefined, null, '52', NaN, Infinity, -50, 200])
+    assert.deepEqual(S({ state: 'live', temp }), ["Couldn't read the Pi's health."]);
+  // An over-long clock falls back to "earlier" without exceeding 60 chars.
+  const longClock = () => 'half past five in the afternoon Eastern Time';
+  assert.deepEqual(S({ state: 'live', temp: 71, slowed: 'earlier', slowed_at: now - 3600000 }, { clock: longClock }),
+    ['The Pi is at 71 °C and slowed itself earlier.']);
+});
+test('health: stale keeps temperature in past tense; unavailable, unknown, loading', () => {
+  assert.deepEqual(S({ state: 'stale', temp: 71, as_of: now - 720000, source: 'Pi Hub' }),
+    ['The Pi was at 71 °C 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(S({ state: 'stale', as_of: now - 720000, source: 'Pi Hub' }),
+    ['The Pi was last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(S({ state: 'stale', temp: 71 }), ['The Pi was at 71 °C earlier.']);
+  assert.deepEqual(S({ state: 'unavailable', temp: 52 }), ["Health checks aren't answering."]);
+  assert.deepEqual(S({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The Pi's health wasn't read."]);
+  for (const reading of [{ state: 'unknown', temp: 52 }, undefined, {}, 'live'])
+    assert.deepEqual(S(reading), ["The Pi hasn't reported yet."]);
+  assert.deepEqual(compose({ page: 'health', label: 'Health', reading: { state: 'loading' } }), { label: 'Health', sentences: [], loading: true });
+});
+
+// ---- Backups (kit-owed K3d; plan 2026-12-07-k3d-system-sentences) ----
+const B = (reading, o = {}) => compose({ page: 'backups', label: 'Backups', reading }, { now, clock, ago, ...o }).sentences;
+const backupsFixtures = [
+  { state: 'live', repos: 2, behind: 0, last_at: now - 3600000 },
+  { state: 'live', repos: 2, behind: 0 },
+  { state: 'live', repos: 2, behind: 1, last_at: now - 3600000 },
+  { state: 'live', repos: 2, behind: 2 },
+  { state: 'live', repos: 2, behind: 2, never: 2 },
+  { state: 'live', repos: 0, behind: 0 },
+  { state: 'live', repos: null, behind: 0 },
+  { state: 'stale', as_of: now - 720000, source: 'Backrest' },
+  { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('backups: up to date, behind, never finished, none set up', () => {
+  // Spec starting point: "The last backup finished at 3:02 AM."
+  assert.deepEqual(B({ state: 'live', repos: 2, behind: 0, last_at: now - 3600000 }, { clock: () => '3:02 AM' }),
+    ['The last backup finished at 3:02 AM.']);
+  assert.deepEqual(B({ state: 'live', repos: 2, behind: 0, last_at: now - 3600000 }), ['The last backup finished at 03:06.']);
+  assert.deepEqual(B({ state: 'live', repos: 2, behind: 0, last_at: now - 2 * 86400000 }), ['Backups are up to date.']);
+  assert.deepEqual(B({ state: 'live', repos: 2, behind: 0 }), ['Backups are up to date.']);
+  assert.deepEqual(B({ state: 'live', repos: 2, behind: 1, last_at: now - 3600000 }),
+    ['One backup is behind.', 'The last backup finished at 03:06.']);
+  assert.deepEqual(B({ state: 'live', repos: 3, behind: 2 }), ['Two backups are behind.']);
+  assert.deepEqual(B({ state: 'live', repos: 14, behind: 13 }), ['13 backups are behind.']);
+  assert.deepEqual(B({ state: 'live', repos: 2, behind: 2, never: 2 }), ['No backup has finished yet.']);
+  assert.deepEqual(B({ state: 'live', repos: 2, behind: 2, never: 1 }), ['Two backups are behind.']);
+  assert.deepEqual(B({ state: 'live', repos: 0, behind: 0 }), ['No backups are set up yet.']);
+});
+test('backups: unreadable or contradictory counts are never up to date; stale, unavailable, unknown, loading', () => {
+  for (const r of [
+    { repos: null, behind: 0 }, { repos: 2, behind: NaN }, { repos: 2, behind: 3 },
+    { repos: 2, behind: 1, never: 2 }, { repos: 2, behind: 1, never: '1' }, { repos: -1, behind: 0 },
+  ]) assert.deepEqual(B({ state: 'live', ...r }), ["Couldn't read the backups."], JSON.stringify(r));
+  assert.deepEqual(B({ state: 'stale', as_of: now - 720000, source: 'Backrest' }),
+    ['The backups were last read 12 min ago.', "Backrest hasn't answered since 03:54."]);
+  assert.deepEqual(B({ state: 'unavailable' }), ["Backrest isn't answering."]);
+  assert.deepEqual(B({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The backups weren't read."]);
+  for (const reading of [{ state: 'unknown' }, undefined, {}, 'live'])
+    assert.deepEqual(B(reading), ["Backrest hasn't reported yet."]);
+  assert.deepEqual(compose({ page: 'backups', label: 'Backups', reading: { state: 'loading' } }), { label: 'Backups', sentences: [], loading: true });
+});
+
+// ---- Versions (kit-owed K3d; plan 2026-12-07-k3d-system-sentences) ----
+const V = (reading, o = {}) => compose({ page: 'versions', label: 'Versions', reading }, { now, clock, ago, ...o }).sentences;
+const versionsFixtures = [
+  { state: 'live', known: 4, attention: 0, unsure: 0 },
+  { state: 'live', known: 1, attention: 0, unsure: 0 },
+  { state: 'live', known: 4, attention: 1, unsure: 0 },
+  { state: 'live', known: 4, attention: 2, unsure: 1 },
+  { state: 'live', known: 4, attention: 0, unsure: 1 },
+  { state: 'live', known: 4, attention: 0, unsure: 4 },
+  { state: 'live', known: 0, attention: 0, unsure: 0 },
+  { state: 'live', known: null, attention: 0, unsure: 0 },
+  { state: 'stale', as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('versions: attention first, unsure never claimed up to date, all current', () => {
+  assert.deepEqual(V({ state: 'live', known: 4, attention: 0, unsure: 0 }), ['All systems are up to date.']);
+  assert.deepEqual(V({ state: 'live', known: 1, attention: 0, unsure: 0 }), ['One system is up to date.']);
+  assert.deepEqual(V({ state: 'live', known: 4, attention: 1, unsure: 0 }), ['One system needs a look.']);
+  assert.deepEqual(V({ state: 'live', known: 4, attention: 2, unsure: 1 }), ['Two systems need a look.', "One couldn't be checked."]);
+  assert.deepEqual(V({ state: 'live', known: 16, attention: 13, unsure: 2 }), ['13 systems need a look.', "Two couldn't be checked."]);
+  assert.deepEqual(V({ state: 'live', known: 4, attention: 0, unsure: 1 }), ["One system couldn't be checked.", 'The rest are up to date.']);
+  assert.deepEqual(V({ state: 'live', known: 4, attention: 0, unsure: 2 }), ["Two systems couldn't be checked.", 'The rest are up to date.']);
+  assert.deepEqual(V({ state: 'live', known: 3, attention: 0, unsure: 3 }), ["Three systems couldn't be checked."]);
+  assert.deepEqual(V({ state: 'live', known: 0, attention: 0, unsure: 0 }), ['No system has reported a version yet.']);
+});
+test('versions: unreadable counts, stale, unavailable, unknown, loading', () => {
+  for (const r of [
+    { known: null, attention: 0, unsure: 0 }, { known: 4, attention: '1', unsure: 0 },
+    { known: 4, attention: 0, unsure: NaN }, { known: 3, attention: 2, unsure: 2 },
+  ]) assert.deepEqual(V({ state: 'live', ...r }), ["Couldn't read the versions."], JSON.stringify(r));
+  assert.deepEqual(V({ state: 'stale', as_of: now - 720000, source: 'Pi Hub' }),
+    ['The versions were last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(V({ state: 'unavailable' }), ["The versions aren't answering."]);
+  assert.deepEqual(V({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The versions weren't read."]);
+  for (const reading of [{ state: 'unknown' }, undefined, {}, 'live'])
+    assert.deepEqual(V(reading), ["The versions haven't reported yet."]);
+  assert.deepEqual(compose({ page: 'versions', label: 'Versions', reading: { state: 'loading' } }), { label: 'Versions', sentences: [], loading: true });
+});
+
+// ---- Alerts (kit-owed K3d; plan 2026-12-07-k3d-system-sentences) ----
+const E = (reading, o = {}) => compose({ page: 'alerts', label: 'Alerts', reading }, { now, clock, ago, ...o }).sentences;
+const alertsFixtures = [
+  { state: 'live', open: 0 },
+  { state: 'live', open: 0, any: false },
+  { state: 'live', open: 1, top: 'The movies drive is missing' },
+  { state: 'live', open: 3, problems: 1 },
+  { state: 'live', open: 3, problems: 2, top: 'x'.repeat(70) },
+  { state: 'live', open: 14, problems: 1 },
+  { state: 'live', open: null },
+  { state: 'stale', open: 2, as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'stale', open: 0, as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'stale', as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('alerts: open count, top title or problem count, none open, none recorded', () => {
+  assert.deepEqual(E({ state: 'live', open: 0 }), ['No alerts are open.']);
+  assert.deepEqual(E({ state: 'live', open: 0, any: false }), ['No alerts have been recorded yet.']);
+  assert.deepEqual(E({ state: 'live', open: 1, top: 'The movies drive is missing' }),
+    ['One alert is open.', 'The movies drive is missing.']);
+  assert.deepEqual(E({ state: 'live', open: 1, top: 'The internet is down.' }),
+    ['One alert is open.', 'The internet is down.']);
+  assert.deepEqual(E({ state: 'live', open: 1, problems: 1 }), ['One alert is open.']);
+  assert.deepEqual(E({ state: 'live', open: 3, problems: 1 }), ['Three alerts are open.', 'One is a problem.']);
+  assert.deepEqual(E({ state: 'live', open: 3, problems: 2, top: 'x'.repeat(70) }), ['Three alerts are open.', 'Two are problems.']);
+  assert.deepEqual(E({ state: 'live', open: 14 }), ['14 alerts are open.']);
+});
+test('alerts: unreadable counts, stale keeps open count in past tense, unavailable, unknown, loading', () => {
+  for (const r of [{ open: null }, { open: '1' }, { open: -1 }, { open: 1, problems: 2 }, { open: 1, problems: 'bad' }])
+    assert.deepEqual(E({ state: 'live', ...r }), ["Couldn't read the alerts."], JSON.stringify(r));
+  assert.deepEqual(E({ state: 'stale', open: 1, as_of: now - 720000, source: 'Pi Hub' }),
+    ['One alert was open 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(E({ state: 'stale', open: 3, as_of: now - 720000, source: 'Pi Hub' }),
+    ['Three alerts were open 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(E({ state: 'stale', open: 0, as_of: now - 720000, source: 'Pi Hub' }),
+    ['No alerts were open 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(E({ state: 'stale', as_of: now - 720000, source: 'Pi Hub' }),
+    ['The alerts were last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(E({ state: 'unavailable' }), ["The alerts aren't answering."]);
+  assert.deepEqual(E({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The alerts weren't read."]);
+  for (const reading of [{ state: 'unknown' }, undefined, {}, 'live'])
+    assert.deepEqual(E(reading), ["The alerts haven't reported yet."]);
+  assert.deepEqual(compose({ page: 'alerts', label: 'Alerts', reading: { state: 'loading' } }), { label: 'Alerts', sentences: [], loading: true });
+});
+
+// ---- Automations (kit-owed K3d; plan 2026-12-07-k3d-system-sentences) ----
+const U = (reading, o = {}) => compose({ page: 'automations', label: 'Automations', reading }, { now, clock, ago, ...o }).sentences;
+const automationsFixtures = [
+  { state: 'live', total: 5, on: 4, attention: 0, last_run: now - 3600000 },
+  { state: 'live', total: 5, on: 1, attention: 0, alerts_ready: false },
+  { state: 'live', total: 5, on: 4, attention: 1, last_run: now - 3600000 },
+  { state: 'live', total: 5, on: 4, attention: 2, alerts_ready: false },
+  { state: 'live', total: 3, on: 0, attention: 0 },
+  { state: 'live', total: 1, on: 0, attention: 0, alerts_ready: false },
+  { state: 'live', total: 0, on: 0, attention: 0 },
+  { state: 'live', total: null, on: 0, attention: 0 },
+  { state: 'stale', as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('automations: attention first, enabled or off, phone alerts and last run', () => {
+  assert.deepEqual(U({ state: 'live', total: 5, on: 4, attention: 0, last_run: now - 3600000 }),
+    ['Four automations are on.', 'The last run was at 03:06.']);
+  assert.deepEqual(U({ state: 'live', total: 5, on: 1, attention: 0, last_run: now - 2 * 86400000 }),
+    ['One automation is on.']);
+  assert.deepEqual(U({ state: 'live', total: 5, on: 4, attention: 0, alerts_ready: false, last_run: now - 3600000 }),
+    ['Four automations are on.', "Phone alerts aren't set up."]);
+  assert.deepEqual(U({ state: 'live', total: 5, on: 4, attention: 1, last_run: now - 3600000 }),
+    ['One automation needs a look.', 'The last run was at 03:06.']);
+  assert.deepEqual(U({ state: 'live', total: 5, on: 4, attention: 2, alerts_ready: false }),
+    ['Two automations need a look.', "Phone alerts aren't set up."]);
+  assert.deepEqual(U({ state: 'live', total: 3, on: 0, attention: 0 }), ['All automations are off.']);
+  assert.deepEqual(U({ state: 'live', total: 1, on: 0, attention: 0, alerts_ready: false }),
+    ['One automation is off.', "Phone alerts aren't set up."]);
+  assert.deepEqual(U({ state: 'live', total: 0, on: 0, attention: 0 }), ['No automations are set up.']);
+});
+test('automations: unreadable counts, stale, unavailable, unknown, loading', () => {
+  for (const r of [
+    { total: null, on: 0, attention: 0 }, { total: 3, on: 4, attention: 0 },
+    { total: 3, on: 2, attention: NaN }, { total: -1, on: 0, attention: 0 },
+  ]) assert.deepEqual(U({ state: 'live', ...r }), ["Couldn't read the automations."], JSON.stringify(r));
+  assert.deepEqual(U({ state: 'stale', as_of: now - 720000, source: 'Pi Hub' }),
+    ['The automations were last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(U({ state: 'unavailable' }), ["The automations aren't answering."]);
+  assert.deepEqual(U({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The automations weren't read."]);
+  for (const reading of [{ state: 'unknown' }, undefined, {}, 'live'])
+    assert.deepEqual(U(reading), ["The automations haven't reported yet."]);
+  assert.deepEqual(compose({ page: 'automations', label: 'Automations', reading: { state: 'loading' } }), { label: 'Automations', sentences: [], loading: true });
+});
+
+// ---- Missions (kit-owed K3d; plan 2026-12-07-k3d-system-sentences) ----
+const C = (reading, o = {}) => compose({ page: 'missions', label: 'Missions', reading }, { now, clock, ago, ...o }).sentences;
+const missionsFixtures = [
+  { state: 'live', missions: 3, open: 2 },
+  { state: 'live', missions: 1, open: 1 },
+  { state: 'live', missions: 3, open: 2, unread: 1 },
+  { state: 'live', missions: 3, open: 0 },
+  { state: 'live', missions: 3, open: 0, unread: 2 },
+  { state: 'live', missions: 3, open: 0, unread: 'bad' },
+  { state: 'live', missions: 2, open: null },
+  { state: 'live', missions: 0, open: 0 },
+  { state: 'live', missions: null },
+  { state: 'stale', as_of: now - 720000, source: 'Pi Hub' },
+  { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('missions: waiting decisions first, unread missions never claimed clear', () => {
+  assert.deepEqual(C({ state: 'live', missions: 3, open: 2 }), ['Two decisions are waiting.', 'Three missions are under way.']);
+  assert.deepEqual(C({ state: 'live', missions: 1, open: 1 }), ['One decision is waiting.', 'One mission is under way.']);
+  assert.deepEqual(C({ state: 'live', missions: 3, open: 2, unread: 1 }), ['Two decisions are waiting.', "One mission couldn't be read."]);
+  assert.deepEqual(C({ state: 'live', missions: 3, open: 0 }), ['Three missions are under way.', 'No decisions are waiting.']);
+  assert.deepEqual(C({ state: 'live', missions: 1, open: 0 }), ['One mission is under way.', 'No decisions are waiting.']);
+  assert.deepEqual(C({ state: 'live', missions: 3, open: 0, unread: 2 }), ['Three missions are under way.', "Two missions couldn't be read."]);
+  assert.deepEqual(C({ state: 'live', missions: 2, open: 0, unread: 5 }), ['Two missions are under way.', "Some decisions couldn't be read."]);
+  assert.deepEqual(C({ state: 'live', missions: 2, open: 0, unread: NaN }), ['Two missions are under way.', "Some decisions couldn't be read."]);
+  assert.deepEqual(C({ state: 'live', missions: 2, open: null }), ['Two missions are under way.', "Couldn't read their decisions."]);
+  assert.deepEqual(C({ state: 'live', missions: 0, open: 0 }), ['No missions are under way.']);
+});
+test('missions: unreadable count, stale, unavailable, unknown, loading', () => {
+  for (const missions of [undefined, null, '2', NaN, -1])
+    assert.deepEqual(C({ state: 'live', missions }), ["Couldn't read the missions."]);
+  assert.deepEqual(C({ state: 'stale', as_of: now - 720000, source: 'Pi Hub' }),
+    ['The missions were last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(C({ state: 'unavailable' }), ["The missions aren't answering."]);
+  assert.deepEqual(C({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The missions weren't read."]);
+  for (const reading of [{ state: 'unknown' }, undefined, {}, 'live'])
+    assert.deepEqual(C(reading), ["The missions haven't reported yet."]);
+  assert.deepEqual(compose({ page: 'missions', label: 'Missions', reading: { state: 'loading' } }), { label: 'Missions', sentences: [], loading: true });
 });
 
 // ---- Home (spec S2; Pi Hub A36 D7, A33) ----
