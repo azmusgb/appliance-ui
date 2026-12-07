@@ -273,6 +273,11 @@ test('the demo lists every sentence: no blank, none over 60 characters, and it f
   assert.ok(of('Movies').includes('Dune is playing on Living Room TV. 312 movies are on the Pi.'), of('Movies').join(' | '));
   assert.ok(of('Lists').includes('Twelve things to buy, three to do.'), of('Lists').join(' | '));
   assert.ok(of('Drives').includes('Two drives are healthy. The last copy finished at 10:06 PM.'), of('Drives').join(' | '));
+  // The Network pages (2.43.0, kit-owed K3c).
+  for (const name of ['Lights', 'Internet', 'Weather']) assert.ok(of(name).length >= 10, `${name}: ${of(name).length} rows`);
+  assert.ok(of('Lights').includes('Three devices are on.'), of('Lights').join(' | '));
+  assert.ok(of('Internet').includes('The internet is fine and ad blocking is on.'), of('Internet').join(' | '));
+  assert.ok(of('Weather').includes("It's 68 °F, partly cloudy. High 74 °F, low 52 °F."), of('Weather').join(' | '));
   for (const [name, state, text] of t.rows) assert.equal(text === '', /^loading/.test(state), `${name}, ${state}: "${text}"`);
   for (const s of t.said) assert.ok(s.length >= 1 && s.length <= 60, `${s.length}: ${s}`);
   assert.ok(t.said.length >= 60, `${t.said.length} sentences`);

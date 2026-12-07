@@ -91,7 +91,11 @@
   const papers = (state, reading) => ['Papers', state, { page: 'papers', reading }];
   const lists = (state, reading) => ['Lists', state, { page: 'lists', reading }];
   const drives = (state, reading) => ['Drives', state, { page: 'drives', reading }];
+  const lights = (state, reading) => ['Lights', state, { page: 'lights', reading }];
+  const internet = (state, reading) => ['Internet', state, { page: 'internet', reading }];
+  const weather = (state, reading) => ['Weather', state, { page: 'weather', reading }];
   const two = { state: 'live', drives: 2, failing: 0, wearing: 0, unreported: 0 };
+  const wx = { state: 'live', temp: 68, units: 'F', sky: 'Partly cloudy', high: 74, low: 52 };
   const film = 'The Assassination of Jesse James by the Coward Robert Ford';
   const job = status => quick(status, { state: 'live', status, job: 'Clip' });
   const samples = [
@@ -209,6 +213,45 @@
     drives('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
     drives('unknown', { state: 'unknown' }),
     drives('loading', { state: 'loading' }),
+    lights('three on', { state: 'live', total: 10, on: 3, silent: 0 }),
+    lights('one on, one silent', { state: 'live', total: 10, on: 1, silent: 1 }),
+    lights('none on, two silent', { state: 'live', total: 10, on: 0, silent: 2 }),
+    lights('all silent', { state: 'live', total: 4, on: 0, silent: 4 }),
+    lights('all off', { state: 'live', total: 10, on: 0, silent: 0 }),
+    lights('no devices', { state: 'live', total: 0, on: 0, silent: 0 }),
+    lights('not connected', { state: 'live', connected: false }),
+    lights('unreadable', { state: 'live', total: null, on: 0, silent: 0 }),
+    lights('stale', { state: 'stale', as_of: old, source: 'Homebridge' }),
+    lights('unavailable', { state: 'unavailable' }),
+    lights('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    lights('unknown', { state: 'unknown' }),
+    lights('loading', { state: 'loading' }),
+    internet('fine, ad blocking on', { state: 'live', status: 'ok', adguard: 'on' }),
+    internet('fine, ad blocking paused', { state: 'live', status: 'ok', adguard: 'paused' }),
+    internet('fine, AdGuard silent', { state: 'live', status: 'ok', adguard: 'unavailable' }),
+    internet('slow, ad blocking on', { state: 'live', status: 'slow', adguard: 'on' }),
+    internet('slow, ad blocking paused', { state: 'live', status: 'slow', adguard: 'paused' }),
+    internet('down', { state: 'live', status: 'down', adguard: 'on' }),
+    internet('down, AdGuard silent', { state: 'live', status: 'down', adguard: 'unavailable' }),
+    internet('stale', { state: 'stale', status: 'ok', as_of: old, source: 'Network monitor' }),
+    internet('unavailable', { state: 'unavailable' }),
+    internet('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    internet('unknown', { state: 'unknown' }),
+    internet('loading', { state: 'loading' }),
+    weather('clear range', wx),
+    weather('warning in effect', { ...wx, alerts: 1, alert: 'Wind Advisory' }),
+    weather('two warnings', { ...wx, alerts: 2 }),
+    weather('freezing tonight', { ...wx, temp: 36, freeze_tonight: true, tonight_low: 28 }),
+    weather('rain likely soon', { ...wx, rain: 'likely', rain_at: now + 30 * min }),
+    weather('rain easing', { ...wx, sky: 'Light rain', rain: 'easing', rain_at: now + 45 * min }),
+    weather('rain all day', { ...wx, sky: 'Rain', rain: 'continuing' }),
+    weather('no town set', { state: 'live', place_set: false }),
+    weather('unreadable', { state: 'live', temp: null }),
+    weather('stale', { state: 'stale', temp: 68, units: 'F', as_of: old, source: 'Open-Meteo' }),
+    weather('unavailable', { state: 'unavailable' }),
+    weather('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    weather('unknown', { state: 'unknown' }),
+    weather('loading', { state: 'loading' }),
   ];
   const cell = (label, ...children) => { const td = document.createElement('td'); td.setAttribute('role', 'cell'); td.dataset.label = label; td.append(...children); return td; };
   document.querySelector('#sentences tbody').append(...samples.map(([label, state, input]) => {

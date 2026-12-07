@@ -110,7 +110,7 @@ test('empty input never throws: an unknown page is empty, a printer with no read
 });
 
 test('every sentence is at most 60 characters, and the same input gives the same string', () => {
-  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures], [M, moviesFixtures], [A, papersFixtures], [T, listsFixtures], [D, drivesFixtures]]) for (const f of list) {
+  for (const [say, list] of [[P, fixtures], [L, labFixtures], [Q, quickFixtures], [M, moviesFixtures], [A, papersFixtures], [T, listsFixtures], [D, drivesFixtures], [G, lightsFixtures], [N, internetFixtures], [W, weatherFixtures]]) for (const f of list) {
     const a = say(f), b = say(f);
     assert.deepEqual(a, b);
     assert.ok(a.length <= 2, JSON.stringify(a));
@@ -125,7 +125,7 @@ test('count and duration', () => {
 
 test('PHRASES is frozen and every sentence template ends in a full stop', () => {
   assert.ok(Object.isFrozen(PHRASES));
-  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name', 'title_generic', 'plex_name', 'paperless_name', 'thing_one', 'thing_many', 'lists_name', 'drives_name'].includes(k)) assert.ok(v.endsWith('.'), k);
+  for (const [k, v] of Object.entries(PHRASES)) if (!['job_generic', 'name_generic', 'age_unknown', 'age_moment', 'experiment_generic', 'lab_name', 'model_generic', 'quick_name', 'title_generic', 'plex_name', 'paperless_name', 'thing_one', 'thing_many', 'lists_name', 'drives_name', 'homebridge_name', 'net_name', 'weather_name'].includes(k)) assert.ok(v.endsWith('.'), k);
 });
 
 // ---- Print lab (kit-owed K3a; plan 2026-11-30-k3a-workshop-sentences) ----
@@ -423,6 +423,158 @@ test('drives: stale, unavailable, unknown, loading', () => {
   assert.deepEqual(D({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The drives weren't read."]);
   for (const reading of [{ ...ok, state: 'unknown' }, undefined, {}, 'live']) assert.deepEqual(D(reading), ["The drives haven't reported yet."]);
   assert.deepEqual(compose({ page: 'drives', label: 'Drives', reading: { state: 'loading' } }), { label: 'Drives', sentences: [], loading: true });
+});
+
+// ---- Lights (kit-owed K3c; plan 2026-12-07-k3c-network-sentences) ----
+const G = (reading, o = {}) => compose({ page: 'lights', label: 'Lights', reading }, { now, clock, ago, ...o }).sentences;
+const lightsOk = { state: 'live', total: 10, on: 3, silent: 0 };
+const lightsFixtures = [
+  lightsOk, { state: 'live', total: 10, on: 1, silent: 0 }, { state: 'live', total: 10, on: 3, silent: 1 },
+  { state: 'live', total: 8000, on: 4000, silent: 4000 }, { state: 'live', total: 10, on: 0, silent: 2 },
+  { state: 'live', total: 2, on: 0, silent: 2 }, { state: 'live', total: 10, on: 0, silent: 0 },
+  { state: 'live', total: 0, on: 0, silent: 0 }, { state: 'live', connected: false }, { state: 'live', total: 2, on: 2, silent: 1 },
+  { state: 'live', total: NaN, on: 0, silent: 0 }, { state: 'stale', as_of: now - 720000, source: 'Homebridge' },
+  { state: 'stale' }, { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('lights: devices on, silent counted apart, all off, empty, not connected', () => {
+  assert.deepEqual(G({ state: 'live', total: 10, on: 3, silent: 0 }), ['Three devices are on.']);
+  assert.deepEqual(G({ state: 'live', total: 10, on: 1, silent: 0 }), ['One device is on.']);
+  assert.deepEqual(G({ state: 'live', total: 20, on: 14, silent: 0 }), ['14 devices are on.']);
+  assert.deepEqual(G({ state: 'live', total: 10, on: 3, silent: 1 }), ['Three devices are on.', "One isn't answering."]);
+  assert.deepEqual(G({ state: 'live', total: 10, on: 3, silent: 2 }), ['Three devices are on.', "Two aren't answering."]);
+  assert.deepEqual(G({ state: 'live', total: 10, on: 0, silent: 1 }), ["One device isn't answering.", 'The rest are off.']);
+  assert.deepEqual(G({ state: 'live', total: 10, on: 0, silent: 2 }), ["Two devices aren't answering.", 'The rest are off.']);
+  assert.deepEqual(G({ state: 'live', total: 2, on: 0, silent: 2 }), ["Two devices aren't answering."]);
+  assert.deepEqual(G({ state: 'live', total: 10, on: 0, silent: 0 }), ['All devices are off.']);
+  assert.deepEqual(G({ state: 'live', total: 0, on: 0, silent: 0 }), ['Homebridge shows no devices.']);
+  assert.deepEqual(G({ state: 'live', connected: false }), ["Homebridge isn't connected."]);
+});
+test('lights: unreadable or inconsistent counts never say "all off"', () => {
+  for (const key of ['total', 'on', 'silent']) for (const bad of ['2', NaN, -1, 1.5, null, undefined])
+    assert.deepEqual(G({ state: 'live', total: 4, on: 0, silent: 0, [key]: bad }), ["Couldn't read the devices."]);
+  assert.deepEqual(G({ state: 'live', total: 2, on: 2, silent: 1 }), ["Couldn't read the devices."]);
+  assert.deepEqual(G({ state: 'live', total: 2, on: 3, silent: 0 }), ["Couldn't read the devices."]);
+});
+test('lights: stale, unavailable, unknown, loading', () => {
+  assert.deepEqual(G({ state: 'stale', total: 10, on: 3, silent: 0, as_of: now - 720000, source: 'Homebridge' }),
+    ['Homebridge was last read 12 min ago.', "Homebridge hasn't answered since 03:54."]);
+  assert.deepEqual(G({ state: 'stale' }), ['Homebridge was last read earlier.']);
+  assert.deepEqual(G({ state: 'unavailable', total: 10, on: 3, silent: 0 }), ["Homebridge isn't answering."]);
+  assert.deepEqual(G({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "Homebridge wasn't read."]);
+  for (const reading of [{ state: 'unknown', total: 10, on: 0, silent: 0 }, undefined, {}, 'live'])
+    assert.deepEqual(G(reading), ["Homebridge hasn't reported yet."]);
+  assert.deepEqual(compose({ page: 'lights', label: 'Lights', reading: { state: 'loading' } }), { label: 'Lights', sentences: [], loading: true });
+});
+
+// ---- Internet (kit-owed K3c; plan 2026-12-07-k3c-network-sentences) ----
+const N = (reading, o = {}) => compose({ page: 'internet', label: 'Internet', reading }, { now, clock, ago, ...o }).sentences;
+const internetFixtures = [
+  { state: 'live', status: 'ok', adguard: 'on' }, { state: 'live', status: 'ok', adguard: 'paused' },
+  { state: 'live', status: 'ok', adguard: 'unavailable' }, { state: 'live', status: 'ok' },
+  { state: 'live', status: 'slow', adguard: 'on' }, { state: 'live', status: 'slow', adguard: 'paused' },
+  { state: 'live', status: 'slow', adguard: 'unavailable' }, { state: 'live', status: 'slow' },
+  { state: 'live', status: 'down', adguard: 'on' }, { state: 'live', status: 'down', adguard: 'paused' },
+  { state: 'live', status: 'down', adguard: 'unavailable' }, { state: 'live', status: 'down' },
+  { state: 'live', status: 'weird' }, { state: 'stale', status: 'ok', as_of: now - 720000, source: 'Network monitor' },
+  { state: 'stale', status: 'slow', as_of: now - 720000 }, { state: 'stale', status: 'down' },
+  { state: 'stale', as_of: now - 720000, source: 'Pi Hub' }, { state: 'unavailable' },
+  { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('internet: connection and ad blocking, starting from the spec sentence', () => {
+  assert.deepEqual(N({ state: 'live', status: 'ok', adguard: 'on' }), ['The internet is fine and ad blocking is on.']);
+  assert.deepEqual(N({ state: 'live', status: 'ok', adguard: 'paused' }), ['The internet is fine, but ad blocking is off.']);
+  assert.deepEqual(N({ state: 'live', status: 'ok', adguard: 'unavailable' }), ['The internet is fine.', "AdGuard isn't answering."]);
+  for (const adguard of [undefined, 'unknown', null, true, 'toString'])
+    assert.deepEqual(N({ state: 'live', status: 'ok', adguard }), ['The internet is fine.']);
+  assert.deepEqual(N({ state: 'live', status: 'slow', adguard: 'on' }), ['The internet is slow and ad blocking is on.']);
+  assert.deepEqual(N({ state: 'live', status: 'slow', adguard: 'paused' }), ['The internet is slow, and ad blocking is off.']);
+  assert.deepEqual(N({ state: 'live', status: 'slow', adguard: 'unavailable' }), ['The internet is slow.', "AdGuard isn't answering."]);
+  assert.deepEqual(N({ state: 'live', status: 'slow' }), ['The internet is slow.']);
+  assert.deepEqual(N({ state: 'live', status: 'down', adguard: 'on' }), ['The internet is down.']);
+  assert.deepEqual(N({ state: 'live', status: 'down', adguard: 'paused' }), ['The internet is down.', 'Ad blocking is off.']);
+  assert.deepEqual(N({ state: 'live', status: 'down', adguard: 'unavailable' }), ['The internet is down.', "AdGuard isn't answering."]);
+  assert.deepEqual(N({ state: 'live', status: 'down' }), ['The internet is down.']);
+  for (const status of [undefined, '', 'up', 'toString', null, 1])
+    assert.deepEqual(N({ state: 'live', status, adguard: 'on' }), ["The internet hasn't reported yet."]);
+});
+test('internet: stale keeps the last status in past tense; unavailable, unknown, loading', () => {
+  assert.deepEqual(N({ state: 'stale', status: 'ok', as_of: now - 720000, source: 'Network monitor' }),
+    ['The internet was fine 12 min ago.', "Network monitor hasn't answered since 03:54."]);
+  assert.deepEqual(N({ state: 'stale', status: 'slow', as_of: now - 720000 }), ['The internet was slow 12 min ago.']);
+  assert.deepEqual(N({ state: 'stale', status: 'down' }), ['The internet was down earlier.']);
+  assert.deepEqual(N({ state: 'stale', as_of: now - 720000, source: 'Pi Hub' }),
+    ['The internet was last read 12 min ago.', "Pi Hub hasn't answered since 03:54."]);
+  assert.deepEqual(N({ state: 'unavailable', status: 'ok' }), ["Network checks aren't answering."]);
+  assert.deepEqual(N({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The internet wasn't read."]);
+  for (const reading of [{ state: 'unknown', status: 'ok' }, undefined, {}, 'live'])
+    assert.deepEqual(N(reading), ["The internet hasn't reported yet."]);
+  assert.deepEqual(compose({ page: 'internet', label: 'Internet', reading: { state: 'loading' } }), { label: 'Internet', sentences: [], loading: true });
+});
+
+// ---- Weather (kit-owed K3c; plan 2026-12-07-k3c-network-sentences) ----
+const W = (reading, o = {}) => compose({ page: 'weather', label: 'Weather', reading }, { now, clock, ago, ...o }).sentences;
+const wx = { state: 'live', temp: 68, units: 'F', sky: 'Partly cloudy', high: 74, low: 52 };
+const longAlert = 'Extreme Hazardous Tropical Cyclone Coastal Flooding Emergency';
+const weatherFixtures = [
+  wx, { ...wx, units: 'C', temp: 20, high: 23, low: 11, sky: 'Light rain' }, { state: 'live', temp: -4, sky: 'Snow' },
+  { ...wx, sky: 'A condition description far too long to fit inside one sixty-character sentence' },
+  { ...wx, alerts: 1, alert: 'Wind Advisory' }, { ...wx, alerts: 1, alert: longAlert }, { ...wx, alerts: 2, alert: 'Wind Advisory' },
+  { ...wx, freeze_tonight: true, tonight_low: 28 }, { ...wx, freeze_tonight: true },
+  { ...wx, rain: 'likely', rain_at: now + 600000 }, { ...wx, rain: 'likely' },
+  { ...wx, rain: 'easing', rain_at: now + 600000 }, { ...wx, rain: 'continuing' },
+  { state: 'live', place_set: false }, { state: 'live', temp: NaN },
+  { state: 'stale', temp: 68, units: 'F', as_of: now - 720000, source: 'Open-Meteo' }, { state: 'stale', as_of: now - 720000, source: 'Open-Meteo' },
+  { state: 'unavailable' }, { state: 'unavailable', unanswered: 'Pi Hub' }, { state: 'unknown' }, { state: 'loading' }, {},
+];
+
+test('weather: temperature and sky, with warnings, freeze, rain, or high/low', () => {
+  assert.deepEqual(W(wx), ["It's 68 °F, partly cloudy.", 'High 74 °F, low 52 °F.']);
+  assert.deepEqual(W({ state: 'live', temp: 20.4, units: 'C', sky: 'Light rain.', high: 23, low: 11 }),
+    ["It's 20 °C, light rain.", 'High 23 °C, low 11 °C.']);
+  assert.deepEqual(W({ state: 'live', temp: 0, units: 'C', sky: 'Clear' }), ["It's 0 °C, clear."]);
+  assert.deepEqual(W({ state: 'live', temp: 68, sky: 'Fog' }), ["It's 68°, fog."]);
+  assert.deepEqual(W({ state: 'live', temp: 68, units: 'F', sky: 'x'.repeat(55) }), ["It's 68 °F."]);
+  assert.deepEqual(W({ ...wx, alerts: 1, alert: 'Wind Advisory', freeze_tonight: true, rain: 'continuing' }),
+    ["It's 68 °F, partly cloudy.", 'Wind Advisory is in effect.']);
+  assert.deepEqual(W({ ...wx, alerts: 1, alert: longAlert }),
+    ["It's 68 °F, partly cloudy.", 'One weather warning is in effect.']);
+  assert.deepEqual(W({ ...wx, alerts: 2, alert: 'Wind Advisory' }),
+    ["It's 68 °F, partly cloudy.", 'Two weather warnings are in effect.']);
+  assert.deepEqual(W({ ...wx, freeze_tonight: true, tonight_low: 28, rain: 'continuing' }),
+    ["It's 68 °F, partly cloudy.", 'Freezing tonight, down to 28 °F.']);
+  assert.deepEqual(W({ ...wx, freeze_tonight: true }), ["It's 68 °F, partly cloudy.", 'Freezing tonight.']);
+  assert.deepEqual(W({ ...wx, rain: 'likely', rain_at: now + 600000 }),
+    ["It's 68 °F, partly cloudy.", 'Rain likely around 04:16.']);
+  assert.deepEqual(W({ ...wx, rain: 'likely', rain_at: now - 60000 }),
+    ["It's 68 °F, partly cloudy.", 'Rain likely later today.']);
+  assert.deepEqual(W({ ...wx, rain: 'likely', rain_at: now + 3 * 86400000 }),
+    ["It's 68 °F, partly cloudy.", 'Rain likely later today.']);
+  assert.deepEqual(W({ ...wx, rain: 'easing', rain_at: now + 600000 }),
+    ["It's 68 °F, partly cloudy.", 'Rain should ease around 04:16.']);
+  assert.deepEqual(W({ ...wx, rain: 'easing', rain_at: now - 60000 }),
+    ["It's 68 °F, partly cloudy.", 'High 74 °F, low 52 °F.']);
+  assert.deepEqual(W({ ...wx, rain: 'continuing' }),
+    ["It's 68 °F, partly cloudy.", 'Rain likely for the rest of the day.']);
+  assert.deepEqual(W({ state: 'live', place_set: false }), ['No town is set for the weather.']);
+});
+test('weather: unusable temperature or bounds are never drawn as 0° or NaN', () => {
+  for (const temp of [undefined, null, '68', NaN, Infinity, -200, 200])
+    assert.deepEqual(W({ state: 'live', temp, units: 'F', sky: 'Clear', high: 74, low: 52 }), ["Couldn't read the weather."]);
+  assert.deepEqual(W({ state: 'live', temp: 68, units: 'F', high: 74, low: NaN }), ["It's 68 °F."]);
+});
+test('weather: stale keeps the last temperature in past tense; unavailable, unknown, loading', () => {
+  assert.deepEqual(W({ state: 'stale', temp: 68, units: 'F', as_of: now - 720000, source: 'Open-Meteo' }),
+    ['It was 68 °F 12 min ago.', "Open-Meteo hasn't answered since 03:54."]);
+  assert.deepEqual(W({ state: 'stale', as_of: now - 720000, source: 'Open-Meteo' }),
+    ['The weather was last read 12 min ago.', "Open-Meteo hasn't answered since 03:54."]);
+  assert.deepEqual(W({ state: 'stale', temp: 68, units: 'F' }), ['It was 68 °F earlier.']);
+  assert.deepEqual(W({ state: 'unavailable', temp: 68 }), ["The weather isn't answering."]);
+  assert.deepEqual(W({ state: 'unavailable', unanswered: 'Pi Hub' }), ["Pi Hub isn't answering.", "The weather wasn't read."]);
+  for (const reading of [{ state: 'unknown', temp: 68 }, undefined, {}, 'live'])
+    assert.deepEqual(W(reading), ["The weather hasn't reported yet."]);
+  assert.deepEqual(compose({ page: 'weather', label: 'Weather', reading: { state: 'loading' } }), { label: 'Weather', sentences: [], loading: true });
 });
 
 // ---- Home (spec S2; Pi Hub A36 D7, A33) ----

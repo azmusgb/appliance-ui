@@ -142,7 +142,7 @@ literals check", says how to run it.
 Every page in Pi Hub and the Assistant except Home (next section) is drawn in this order, and nothing else
 (`ui-page`, `demo/page.html`, `demo/say.html`):
 
-- **With a spoken readout (`ui-say`, A37):** the tools row (`ui-page__tools`), `<h1 class="ui-say">` (one or two sentences in the readout face from `ApplianceSay.compose`, with the page name in `.ui-vh`), the strip (`ui-strip`), an optional notice, the plate (`ui-faceplate--plate`, without a duplicate readout), Needs you here (rows, `ui-needs`), sections (`ui-rows--grid`, where the lamp follows the name and an optional `ui-row__figure` sits at the right), Open in, and Sources. The pages `compose` knows are Home, Printer, Print lab, Quick Print (2.40.0), Movies, Papers, Lists and Drives (2.41.0); a page it does not know keeps its title.
+- **With a spoken readout (`ui-say`, A37):** the tools row (`ui-page__tools`), `<h1 class="ui-say">` (one or two sentences in the readout face from `ApplianceSay.compose`, with the page name in `.ui-vh`), the strip (`ui-strip`), an optional notice, the plate (`ui-faceplate--plate`, without a duplicate readout), Needs you here (rows, `ui-needs`), sections (`ui-rows--grid`, where the lamp follows the name and an optional `ui-row__figure` sits at the right), Open in, and Sources. The pages `compose` knows are Home, Printer, Print lab, Quick Print (2.40.0), Movies, Papers, Lists, Drives (2.41.0), Lights, Internet and Weather (2.43.0); a page it does not know keeps its title.
 - **With no reading (Settings, Site map, Privacy, form pages):** `ui-page__title` as today.
 
 ```
