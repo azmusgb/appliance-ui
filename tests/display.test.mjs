@@ -121,3 +121,13 @@ test('no raw colour or hard-coded size slips into a part: colours are UI_COLOR_*
     assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /0x[0-9a-fA-F]{4}\b/, `${f} has a raw RGB565 value`);
   }
 });
+
+test('every header in dist/display compiles standalone', { skip }, () => {
+  const cc = compiler();
+  for (const f of fs.readdirSync(path.join(root, 'dist/display')).filter(n => n.endsWith('.h'))) {
+    const tu = path.join(dir, `standalone-${f}.cpp`);
+    fs.writeFileSync(tu, `#include "${f}"\nint main() { return 0; }\n`);
+    const r = run(cc, '-std=c++17', '-Wall', '-Wextra', '-Wpedantic', '-Werror', '-fsyntax-only', `-I${path.join(root, 'dist/display')}`, tu);
+    assert.equal(r.status, 0, `${f}: ${r.stderr}`);
+  }
+});

@@ -344,8 +344,22 @@ static void checkControls(MemCanvas& c) {
   {
     MemCanvas k;
     Stepper::draw(k, Rect{0, 0, 360, Stepper::kHeight}, "5", nullptr, true, true, UI_COLOR_BG);
-    CHECK(k.count(UI_COLOR_FIELD_LINE, 0, 0, 4, Stepper::kHeight) == 0 && k.count(UI_COLOR_FIELD_LINE, 0, 0, 48, 4) == 0,
-          "a Stepper key keeps 4 px clear of its cell's edge");
+    CHECK(k.count(UI_COLOR_FIELD_LINE, 0, 0, 4, Stepper::kHeight) == 0 && k.count(UI_COLOR_FIELD_LINE, 0, 0, 48, 4) == 0
+          && k.count(UI_COLOR_FIELD_LINE, 44, 0, 48, Stepper::kHeight) == 0 && k.count(UI_COLOR_FIELD_LINE, 0, 44, 48, 48) == 0,
+          "a Stepper key keeps 4 px clear of all four edges of its 48 px cell");
+    CHECK(k.count(UI_COLOR_TEXT, 16, 23, 32, 26) == 16 * 3 && k.count(UI_COLOR_TEXT, 0, 0, 48, 48) == 16 * 3,
+          "a Stepper minus bar is centred in its 40 px key");
+  }
+  {
+    MemCanvas sw;
+    sw.loadFonts(gFontsDir);
+    Switch::draw(sw, Rect{0, 0, 260, Switch::kHeight}, "A very long switch setting name that must not collide with the state word", SwitchState::Unknown, UI_COLOR_BG);
+    int labelRight = 0, wordLeft = 260;
+    for (const TextCall& tc : sw.texts) {
+      if (tc.s == UI_WORD_UNKNOWN) wordLeft = tc.x;
+      else labelRight = tc.x + tc.width;
+    }
+    CHECK(labelRight > 0 && labelRight < wordLeft, "a long Switch label is cut before the state word");
   }
   CHECK(!Switch::hit(Rect{0, 0, 480, 56}, SwitchState::Unknown, 20, 20), "a Switch that is Unknown ignores taps");
   CHECK(Switch::hit(Rect{0, 0, 480, 56}, SwitchState::Off, 20, 20), "a Switch that is Off flips");
@@ -595,6 +609,14 @@ static void checkPicker(MemCanvas& c) {
     Picker q("Alert policy", kAlerts, 4, 7);
     CHECK(q.current() == -1, "a current index outside the list is unknown");
   }
+  // an option with a null label draws safely without undefined behaviour
+  {
+    const PickerOption nullLabel[] = {{nullptr}, {"Valid"}};
+    Picker p("Setting", nullLabel, 2, 1);
+    c.clear(UI_COLOR_BG);
+    p.draw(c);
+    CHECK(p.count() == 2, "Picker handles a null option label");
+  }
 }
 
 static void checkText(MemCanvas& c) {
@@ -619,11 +641,28 @@ static void checkText(MemCanvas& c) {
   char buf[kTextMax + 1];
   CHECK(ellipsize(c, "A long title that will not fit in sixty pixels", UiFont::Fs4, 60, buf, sizeof buf) && c.textWidth(buf, UiFont::Fs4) <= 60, "ellipsize fits");
   CHECK(!ellipsize(c, "Short", UiFont::Fs4, 200, buf, sizeof buf) && std::string(buf) == "Short", "ellipsize leaves what fits");
+  for (size_t smallN : {size_t{1}, size_t{2}, size_t{3}}) {
+    char guard[8];
+    std::memset(guard, 0x5A, sizeof guard);
+    CHECK(ellipsize(c, "Long string", UiFont::Fs4, 1, guard, smallN) && guard[0] == '\0', "ellipsize never writes past a tiny buffer");
+    bool untouched = true;
+    for (size_t i = smallN; i < sizeof guard; i++) untouched &= guard[i] == 0x5A;
+    CHECK(untouched, "ellipsize leaves canary bytes past n untouched");
+  }
+  {
+    const char trunc[] = {'a', static_cast<char>(0xE2), '\0'};
+    TextLine tl[4];
+    const int n = wrapText(c, trunc, UiFont::Fs4, 1, tl, 4);
+    bool inBounds = n > 0;
+    for (int i = 0; i < n && i < 4; i++) inBounds &= tl[i].start + tl[i].len <= 2;
+    CHECK(inBounds, "wrapText clamps a truncated UTF-8 lead byte at end of string");
+  }
   // needPhrase: the web's rules
   char out[96];
   CHECK(needPhrase(out, sizeof out, "judge_it", nullptr) && std::string(out) == "Judge it", "needPhrase finds a key");
   CHECK(needPhrase(out, sizeof out, "source_down", "Local AI") && std::string(out) == "Local AI isn't answering", "needPhrase fills {name}");
   CHECK(!needPhrase(out, sizeof out, "source_down", nullptr) && out[0] == '\0', "a phrase that needs a name says nothing without one");
+  CHECK(!needPhrase(nullptr, 0, "source_down", nullptr), "needPhrase handles a zero-length output buffer safely");
   CHECK(!needPhrase(out, sizeof out, "nope", "x") && out[0] == '\0', "an unknown key says nothing");
 }
 

@@ -3,6 +3,7 @@
 // "Unknown". It is not drawn as Off, and a tap on it does nothing (the kit won't guess a side to flip to).
 #pragma once
 #include "canvas.h"
+#include "text.h"
 
 namespace ui {
 
@@ -28,8 +29,11 @@ struct Switch {
     }
     const char* word = on ? UI_TEXT_ON : unknown ? UI_WORD_UNKNOWN : UI_TEXT_OFF;
     const int base = baselineIn(r, UiFont::Fs3);
+    const int wordW = c.textWidth(word, UiFont::Fs3);
     drawTextRight(c, tx - 10, base, word, UiFont::Fs3, unknown ? UI_COLOR_UNKNOWN : UI_COLOR_TEXT, bg);
-    drawText(c, r.x + 12, baselineIn(r, UiFont::Fs4), label, UiFont::Fs4, UI_COLOR_TEXT, bg);
+    char lab[kTextMax + 1];
+    ellipsize(c, label, UiFont::Fs4, (tx - 10 - wordW - 12) - (r.x + 12), lab, sizeof lab);
+    drawText(c, r.x + 12, baselineIn(r, UiFont::Fs4), lab, UiFont::Fs4, UI_COLOR_TEXT, bg);
   }
 
   // True when a tap at (px, py) should flip the setting: inside the row, and the state is known.

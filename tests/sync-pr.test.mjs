@@ -40,6 +40,19 @@ test('buildPrBody marks a needs-change release for the other kit as not this con
   assert.match(none, /2\.13\.0: needs consumer change/);
 });
 
+test('buildPrBody handles per-consumer and multi-target audiences as drift.mjs does', () => {
+  const targeted = [
+    { version: '2.40.0', skip: false, note: 'hub-only hook', audience: 'pi-hub' },
+    { version: '2.41.0', skip: false, note: 'shared web update', audience: 'pi-hub, print-lab' },
+  ];
+  const hub = buildPrBody({ name: 'pi-hub', from: '2.39.0', to: '2.41.0', entries: targeted, kit: 'web' });
+  assert.match(hub, /2\.40\.0: needs consumer change: hub-only hook/);
+  assert.match(hub, /2\.41\.0: needs consumer change: shared web update/);
+  const ai = buildPrBody({ name: 'LocalAI', from: '2.39.0', to: '2.41.0', entries: targeted, kit: 'web' });
+  assert.match(ai, /2\.40\.0: pi-hub only, nothing for this consumer to change \(hub-only hook\)/);
+  assert.match(ai, /2\.41\.0: pi-hub, print-lab only, nothing for this consumer to change \(shared web update\)/);
+});
+
 test('buildPrBody says an unclassified release is unclassified, and ends with the Claude Code line', () => {
   const body = buildPrBody({ name: 'x', from: '2.1.0', to: '2.2.0', entries: [{ version: '2.2.0', skip: null, note: '' }] });
   assert.match(body, /2\.2\.0.*unclassified/);

@@ -151,7 +151,7 @@ inline bool needPhrase(char* out, size_t n, const char* key, const char* source)
     auto put = [&](char ch) { if (len + 1 < n) out[len++] = ch; };
     for (const char* q = p.text; *q; q++) {
       if (q[0] == '{' && q[1] == 'n' && q[2] == 'a' && q[3] == 'm' && q[4] == 'e' && q[5] == '}') {
-        if (!source || !*source) { out[0] = '\0'; return false; }
+        if (!source || !*source) { if (n) out[0] = '\0'; return false; }
         for (const char* s = source; *s; s++) put(*s);
         q += 5;
       } else {

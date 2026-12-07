@@ -40,8 +40,11 @@ struct Stepper {
 
  private:
   // A key with a minus or a plus drawn as bars, so it needs no glyph.
+  // Drawn at k's 40 px size inside its 48 px hit cell (Button::drawFace would grow it to kTarget).
   static void key(UiCanvas& c, const Rect& k, bool plus, bool enabled) {
-    Button::drawFace(c, k, ButtonStyle::Plain, enabled);
+    c.fillRoundRect(k.x, k.y, k.w, k.h, UI_R_3, enabled ? UI_COLOR_FIELD_LINE : UI_COLOR_LINE);
+    const Rect in = k.inset(2);
+    c.fillRoundRect(in.x, in.y, in.w, in.h, UI_R_3 - 2, UI_COLOR_SURFACE_2);
     const uint16_t fg = enabled ? UI_COLOR_TEXT : UI_COLOR_MUTED;
     const int cx = k.x + k.w / 2, cy = k.y + k.h / 2;
     c.fillRect(cx - 8, cy - 1, 16, 3, fg);

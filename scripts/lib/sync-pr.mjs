@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseVersion } from './versions.mjs';
 import { parseChangelog, releasesBetween } from './changelog.mjs';
+import { appliesTo } from './drift.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const COAUTHOR = 'Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>';
@@ -24,12 +25,13 @@ export function validate({ name, folder }, ...versions) {
   for (const v of versions) if (!parseVersion(v)) throw usage(`not a version: ${v}`);
 }
 
-// A needs-change release for the other kit is nothing for this consumer to do. No kit (or no audience) counts as relevant,
-// as in drift.mjs.
-const VERDICT = (e, kit) => e.skip === true ? 'skippable'
+// A needs-change release for another kit or consumer is nothing for this consumer to do. No kit (or no audience)
+// counts as relevant, as in drift.mjs.
+const KITS = new Set(['web', 'display']);
+const VERDICT = (e, kit, name) => e.skip === true ? 'skippable'
   : e.skip === false
-    ? (kit && e.audience && e.audience !== 'all' && e.audience !== kit
-      ? `${e.audience} kit only, nothing for this consumer to change${e.note ? ` (${e.note})` : ''}`
+    ? (!appliesTo(e.audience, kit, name)
+      ? `${e.audience}${KITS.has(e.audience) ? ' kit' : ''} only, nothing for this consumer to change${e.note ? ` (${e.note})` : ''}`
       : `needs consumer change${e.note ? `: ${e.note}` : ''}`)
     : 'unclassified: read the diff';
 
@@ -37,7 +39,7 @@ const VERDICT = (e, kit) => e.skip === true ? 'skippable'
 export function buildPrBody({ name, from, to, entries, check = null, kit = null }) {
   const lines = [`## Sync appliance-ui kit for ${name}: ${from ?? 'no copy'} to ${to}`, '',
     from ? 'Releases in this move:' : 'First copy of the kit.', ''];
-  for (const e of entries) lines.push(`- ${e.version}: ${VERDICT(e, kit)}`);
+  for (const e of entries) lines.push(`- ${e.version}: ${VERDICT(e, kit, name)}`);
   if (entries.length) lines.push('');
   if (!check) lines.push(NO_CHECK, '');
   lines.push(GENERATED, '');

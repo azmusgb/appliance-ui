@@ -33,7 +33,8 @@ inline bool ellipsize(UiCanvas& c, const char* s, UiFont f, int maxW, char* out,
     std::memcpy(out + len, kEllipsis, sizeof kEllipsis);
     if (c.textWidth(out, f) <= maxW) return true;
   }
-  std::memcpy(out, kEllipsis, sizeof kEllipsis);
+  if (n >= sizeof kEllipsis) std::memcpy(out, kEllipsis, sizeof kEllipsis);
+  else out[0] = '\0';
   return true;
 }
 
@@ -71,7 +72,8 @@ inline int wrapText(UiCanvas& c, const char* s, UiFont f, int maxW, TextLine* li
     } else if (haveBreak && s[end] != ' ') {
       end = lastBreak;  // break at the last space before the overflow
     } else if (end == pos) {
-      end = pos + static_cast<size_t>(utf8Len(static_cast<unsigned char>(s[pos])));  // one character per line at worst
+      const size_t step = pos + static_cast<size_t>(utf8Len(static_cast<unsigned char>(s[pos])));
+      end = step < total ? step : total;  // one character per line at worst
     }
     size_t lineEnd = end;
     while (lineEnd > pos && s[lineEnd - 1] == ' ') lineEnd--;

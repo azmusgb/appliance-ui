@@ -480,3 +480,23 @@ test('2.35.0: .ui-btn[aria-busy="true"] is drawn as waiting, not-allowed and ign
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('idle')).opacity), '1');
   await page.close();
 });
+
+test('recording a text answer containing {text} does not double-substitute', async () => {
+  const page = await open();
+  await page.evaluate(([t]) => window.mount([t], { onAnswer: (_, a) => Promise.resolve(a) }), [text]);
+  await page.fill('textarea', 'Keep {text} literal');
+  await page.locator('.ui-decision__send').click();
+  await page.waitForFunction(() => document.querySelector('.ui-decisions__status').dataset.kind === 'recorded');
+  assert.equal(await page.locator('.ui-decisions__status').textContent(), 'Recorded: Keep {text} literal');
+  await page.close();
+});
+
+test('recording a decision skips a disabled unanswerable sibling and focuses status', async () => {
+  const page = await open();
+  const unanswerable = { id: 'bad-q', question: 'Broken choice?', options: ['Only one'], kind: 'choice' };
+  await page.evaluate(([c, u]) => window.mount([c, u], { onAnswer: () => Promise.resolve(true) }), [choice, unanswerable]);
+  await page.locator('button', { hasText: 'Feed' }).click();
+  await page.waitForFunction(() => document.querySelector('.ui-decisions__status').dataset.kind === 'recorded');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'ui-decisions__status');
+  await page.close();
+});
