@@ -94,6 +94,12 @@
   const lights = (state, reading) => ['Lights', state, { page: 'lights', reading }];
   const internet = (state, reading) => ['Internet', state, { page: 'internet', reading }];
   const weather = (state, reading) => ['Weather', state, { page: 'weather', reading }];
+  const health = (state, reading) => ['Health', state, { page: 'health', reading }];
+  const backups = (state, reading) => ['Backups', state, { page: 'backups', reading }];
+  const versions = (state, reading) => ['Versions', state, { page: 'versions', reading }];
+  const alerts = (state, reading) => ['Alerts', state, { page: 'alerts', reading }];
+  const automations = (state, reading) => ['Automations', state, { page: 'automations', reading }];
+  const missions = (state, reading) => ['Missions', state, { page: 'missions', reading }];
   const two = { state: 'live', drives: 2, failing: 0, wearing: 0, unreported: 0 };
   const wx = { state: 'live', temp: 68, units: 'F', sky: 'Partly cloudy', high: 74, low: 52 };
   const film = 'The Assassination of Jesse James by the Coward Robert Ford';
@@ -252,6 +258,71 @@
     weather('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
     weather('unknown', { state: 'unknown' }),
     weather('loading', { state: 'loading' }),
+    health('slowed earlier today', { state: 'live', temp: 71, slowed: 'earlier', slowed_at: now - 180 * min }),
+    health('slowing now, power problem', { state: 'live', temp: 82, slowed: 'now', power: 'problem' }),
+    health('normal, self-check passed', { state: 'live', temp: 52, check_passed: true }),
+    health('service failed', { state: 'live', temp: 54, services_failed: 1 }),
+    health('self-check failed', { state: 'live', temp: 54, check_failed: 2 }),
+    health('unreadable', { state: 'live' }),
+    health('stale', { state: 'stale', temp: 71, as_of: old, source: 'Pi Hub' }),
+    health('unavailable', { state: 'unavailable' }),
+    health('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    health('unknown', { state: 'unknown' }),
+    health('loading', { state: 'loading' }),
+    backups('finished today', { state: 'live', repos: 2, behind: 0, last_at: now - 60 * min }),
+    backups('up to date, yesterday', { state: 'live', repos: 2, behind: 0 }),
+    backups('one behind', { state: 'live', repos: 2, behind: 1, last_at: now - 60 * min }),
+    backups('never finished', { state: 'live', repos: 2, behind: 2, never: 2 }),
+    backups('none set up', { state: 'live', repos: 0, behind: 0 }),
+    backups('unreadable', { state: 'live', repos: null, behind: 0 }),
+    backups('stale', { state: 'stale', as_of: old, source: 'Backrest' }),
+    backups('unavailable', { state: 'unavailable' }),
+    backups('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    backups('unknown', { state: 'unknown' }),
+    backups('loading', { state: 'loading' }),
+    versions('all up to date', { state: 'live', known: 4, attention: 0, unsure: 0 }),
+    versions('one needs a look', { state: 'live', known: 4, attention: 1, unsure: 0 }),
+    versions('two need a look, one unsure', { state: 'live', known: 4, attention: 2, unsure: 1 }),
+    versions('one unsure', { state: 'live', known: 4, attention: 0, unsure: 1 }),
+    versions('none reported', { state: 'live', known: 0, attention: 0, unsure: 0 }),
+    versions('unreadable', { state: 'live', known: null, attention: 0, unsure: 0 }),
+    versions('stale', { state: 'stale', as_of: old, source: 'Pi Hub' }),
+    versions('unavailable', { state: 'unavailable' }),
+    versions('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    versions('unknown', { state: 'unknown' }),
+    versions('loading', { state: 'loading' }),
+    alerts('none open', { state: 'live', open: 0 }),
+    alerts('none recorded yet', { state: 'live', open: 0, any: false }),
+    alerts('one open, top alert', { state: 'live', open: 1, top: 'The movies drive is missing' }),
+    alerts('three open, one problem', { state: 'live', open: 3, problems: 1 }),
+    alerts('unreadable', { state: 'live', open: null }),
+    alerts('stale', { state: 'stale', open: 2, as_of: old, source: 'Pi Hub' }),
+    alerts('unavailable', { state: 'unavailable' }),
+    alerts('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    alerts('unknown', { state: 'unknown' }),
+    alerts('loading', { state: 'loading' }),
+    automations('four on, ran today', { state: 'live', total: 5, on: 4, attention: 0, last_run: now - 60 * min }),
+    automations('one needs a look', { state: 'live', total: 5, on: 4, attention: 1, last_run: now - 60 * min }),
+    automations('phone alerts off', { state: 'live', total: 5, on: 4, attention: 0, alerts_ready: false }),
+    automations('all off', { state: 'live', total: 3, on: 0, attention: 0 }),
+    automations('none set up', { state: 'live', total: 0, on: 0, attention: 0 }),
+    automations('unreadable', { state: 'live', total: null, on: 0, attention: 0 }),
+    automations('stale', { state: 'stale', as_of: old, source: 'Pi Hub' }),
+    automations('unavailable', { state: 'unavailable' }),
+    automations('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    automations('unknown', { state: 'unknown' }),
+    automations('loading', { state: 'loading' }),
+    missions('decisions waiting', { state: 'live', missions: 3, open: 2 }),
+    missions('none waiting', { state: 'live', missions: 3, open: 0 }),
+    missions('one mission unread', { state: 'live', missions: 3, open: 0, unread: 1 }),
+    missions('decisions unreadable', { state: 'live', missions: 2, open: null }),
+    missions('none under way', { state: 'live', missions: 0, open: 0 }),
+    missions('unreadable', { state: 'live', missions: null }),
+    missions('stale', { state: 'stale', as_of: old, source: 'Pi Hub' }),
+    missions('unavailable', { state: 'unavailable' }),
+    missions('unavailable, the hub failed', { state: 'unavailable', unanswered: 'Pi Hub' }),
+    missions('unknown', { state: 'unknown' }),
+    missions('loading', { state: 'loading' }),
   ];
   const cell = (label, ...children) => { const td = document.createElement('td'); td.setAttribute('role', 'cell'); td.dataset.label = label; td.append(...children); return td; };
   document.querySelector('#sentences tbody').append(...samples.map(([label, state, input]) => {
