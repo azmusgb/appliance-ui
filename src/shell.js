@@ -154,24 +154,32 @@
       // Only raise the tab bar for a real on-screen keyboard: an editable field is focused, the page is not zoomed,
       // and the layout viewport lost more than 100 px. Clamp offsetTop >= 0 so iOS top rubber-band overscroll
       // (negative offsetTop) never lifts the bar off the bottom edge.
-      const set = () => {
+      let ownedInset = 0;
+      const compute = () => {
         const focused = isEditable(win.document.activeElement);
         const scale = typeof vv.scale === 'number' && vv.scale > 0 ? vv.scale : 1;
         const top = Math.max(0, Number(vv.offsetTop) || 0);
         const raw = Math.round(win.innerHeight - vv.height - top);
-        const inset = focused && Math.abs(scale - 1) < 0.05 && raw > 100 ? raw : 0;
-        root.style.setProperty('--ui-kb-inset', `${inset}px`);
+        return focused && Math.abs(scale - 1) < 0.05 && raw > 100 ? raw : 0;
       };
-      const onBlur = () => win.setTimeout(set, 0);
+      const set = () => {
+        ownedInset = compute();
+        root.style.setProperty('--ui-kb-inset', `${ownedInset}px`);
+      };
+      const onFocus = () => {
+        const next = compute();
+        if (next > 0 || ownedInset > 0) set();
+      };
+      const onBlur = () => win.setTimeout(() => { if (ownedInset > 0) set(); }, 0);
       vv.addEventListener('resize', set);
       vv.addEventListener('scroll', set);
-      win.document.addEventListener('focusin', set, true);
+      win.document.addEventListener('focusin', onFocus, true);
       win.document.addEventListener('focusout', onBlur, true);
       set();
       stops.push(() => {
         vv.removeEventListener('resize', set);
         vv.removeEventListener('scroll', set);
-        win.document.removeEventListener('focusin', set, true);
+        win.document.removeEventListener('focusin', onFocus, true);
         win.document.removeEventListener('focusout', onBlur, true);
         root.style.removeProperty('--ui-kb-inset');
       });
