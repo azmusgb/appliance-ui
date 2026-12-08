@@ -138,6 +138,52 @@ test('watch: head height and keyboard inset are published as variables, and stop
   await page.close();
 });
 
+test('watch: --ui-kb-inset ignores rubber-band overscroll, non-focused shifts and zoom, and tracks a focused keyboard', async () => {
+  const page = await open(360);
+  const stop = await page.evaluateHandle(() => ApplianceShell.watch(window));
+  const kb = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--ui-kb-inset'));
+  // iOS top rubber-band overscroll produces negative offsetTop with no keyboard open.
+  await page.evaluate(() => {
+    const vv = window.visualViewport;
+    Object.defineProperty(vv, 'offsetTop', { configurable: true, value: -160 });
+    vv.dispatchEvent(new Event('scroll'));
+  });
+  assert.equal(await kb(), '0px', 'negative offsetTop without keyboard must not lift the tab bar');
+  // Viewport shrinkage without an editable field focused (or while pinch-zoomed) must stay 0px.
+  await page.evaluate(() => {
+    const vv = window.visualViewport;
+    Object.defineProperty(vv, 'offsetTop', { configurable: true, value: 0 });
+    Object.defineProperty(vv, 'height', { configurable: true, value: 480 });
+    vv.dispatchEvent(new Event('resize'));
+  });
+  assert.equal(await kb(), '0px', 'no focused input means no keyboard inset');
+  // Focusing an editable input with > 100px viewport shrinkage publishes the inset; blur resets it to 0px.
+  await page.evaluate(() => {
+    const input = document.createElement('input');
+    input.id = 'kbField';
+    document.querySelector('main').append(input);
+    input.focus();
+  });
+  assert.equal(await kb(), '320px', 'focused input with real keyboard height raises inset');
+  // Pinch-zoom while focused must not masquerade as a keyboard.
+  await page.evaluate(() => {
+    const vv = window.visualViewport;
+    Object.defineProperty(vv, 'scale', { configurable: true, value: 1.5 });
+    vv.dispatchEvent(new Event('resize'));
+  });
+  assert.equal(await kb(), '0px', 'pinch-zoomed viewport must not set keyboard inset');
+  await page.evaluate(() => {
+    const vv = window.visualViewport;
+    Object.defineProperty(vv, 'scale', { configurable: true, value: 1 });
+    vv.dispatchEvent(new Event('resize'));
+    document.getElementById('kbField').blur();
+  });
+  await page.waitForTimeout(50);
+  assert.equal(await kb(), '0px', 'blur resets keyboard inset to 0px');
+  await page.evaluate((s) => s(), stop);
+  await page.close();
+});
+
 test('keyboard: the nav is one tab stop; Tab leaves it in one step, and the stop follows focus and the current area', async () => {
   const page = await open(1280);
   const stops = () => page.$$eval('.ui-rail a[data-area]', (l) => l.filter((a) => a.tabIndex === 0).map((a) => a.dataset.area));
