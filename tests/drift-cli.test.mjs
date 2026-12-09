@@ -107,3 +107,69 @@ test('a consumer with no kit named is still classified (nothing is skipped by au
     { consumers: [{ name: 'alpha', repo: 'o/alpha', folder: 'ui', check: null }], changelog: parseChangelog('<!-- classified-from: 2.7.0 -->\n## 2.10.0 — needs consumer change (display): x\n## 2.9.0 — skippable\n') });
   assert.equal(r.code, 1);
 });
+
+// --root: read each consumer's kit copy from a working tree instead of GitHub.
+function tree(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drift-root-'));
+  for (const [rel, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), body);
+  }
+  return dir;
+}
+const rooted = [
+  { name: 'alpha', repo: 'o/alpha', path: 'apps/alpha', folder: 'ui', kit: 'web', check: null },
+  { name: 'firmware', repo: 'o/firmware', folder: 'assets/ui', kit: 'display', check: null },
+];
+const neverFetch = async () => { throw new Error('gh must not be used with --root'); };
+
+test('drift reads a consumer from --root', async () => {
+  const dir = tree({ 'apps/alpha/ui/VERSION': version('2.10.0', { 'a.css': 'x' }), 'apps/alpha/ui/a.css': 'x' });
+  try {
+    const r = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: rooted, fetchFile: neverFetch });
+    assert.equal(r.code, 0);
+    assert.match(r.text, /alpha\tcurrent/);
+    fs.writeFileSync(path.join(dir, 'apps/alpha/ui/a.css'), 'edited');
+    const m = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: rooted, fetchFile: neverFetch });
+    assert.equal(m.code, 1);
+    assert.match(m.text, /alpha\tmodified.*a\.css/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('drift with --root and a missing consumer folder reports unknown and exits 0', async () => {
+  const dir = tree({ 'apps/other/x': 'y' });
+  try {
+    const r = await run({}, ['--root', dir], { consumers: rooted, fetchFile: neverFetch });
+    assert.equal(r.code, 0);
+    assert.match(r.text, /alpha\tunknown/);
+    assert.match(r.text, /firmware\tunknown.*no path/);
+    assert.doesNotMatch(r.text, /current/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('drift with --root: a failed disk read is unknown, never ok or empty', async () => {
+  // VERSION is a directory, so readFileSync throws EISDIR (not ENOENT).
+  const dir = tree({ 'apps/alpha/ui/VERSION/x': 'y' });
+  try {
+    const r = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: rooted, fetchFile: neverFetch });
+    assert.equal(r.code, 0);
+    assert.match(r.text, /alpha\tunknown/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('drift with --root rejects a missing dir argument and a path that escapes the root', async () => {
+  const bad = await run({}, ['--root']);
+  assert.equal(bad.code, 64);
+  const dir = tree({});
+  try {
+    const r = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: [{ ...rooted[0], path: '../escape' }], fetchFile: neverFetch });
+    assert.equal(r.code, 0);
+    assert.match(r.text, /alpha\tunknown/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('drift without --root is unchanged: a consumer with a path still reads through fetchFile', async () => {
+  const r = await run({ 'o/alpha': clean }, ['--only', 'alpha'], { consumers: rooted });
+  assert.equal(r.code, 0);
+  assert.match(r.text, /alpha\tcurrent/);
+});
