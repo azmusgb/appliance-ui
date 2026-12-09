@@ -31,21 +31,37 @@ export function ghFetchFile(repo, file) {
   throw new Error(`gh api failed for ${repo}/${file}: ${message.trim() || `exit ${r.status}`}`);
 }
 
-// A reader over a working tree: base is <root>/<path>. null for a missing file; throws on any other error (permission, IO).
-export function diskFetchFile(base, file) {
-  try { return fs.readFileSync(path.join(base, file)); } catch (e) {
-    if (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) return null;
-    throw e;
-  }
-}
+const inside = (dir, target) => {
+  const rel = path.relative(dir, target);
+  return !!rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+};
 
-// -> the directory holding the consumer's kit copy under rootDir, or null when it has no usable path or the folder is absent.
-function consumerBase(rootDir, c) {
-  if (typeof c.path !== 'string' || !c.path) return null;
-  const base = path.resolve(rootDir, c.path);
-  const rel = path.relative(rootDir, base);
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
-  try { return fs.statSync(path.join(base, c.folder)).isDirectory() ? base : null; } catch { return null; }
+// -> a reader over <rootDir>/<c.path>/<c.folder>, or null when the consumer has no usable path or folder under the root.
+// Every file is resolved with realpath and must stay inside the real root (a symlink out of it is not read).
+// The reader throws for a file that is absent or unreadable (so the consumer is unknown, never modified) and remembers which.
+function diskReader(rootDir, c) {
+  if (typeof c.path !== 'string' || !c.path || typeof c.folder !== 'string' || !c.folder) return null;
+  if (path.isAbsolute(c.path) || path.isAbsolute(c.folder)) return null;
+  let realRoot, base;
+  try {
+    realRoot = fs.realpathSync(rootDir);
+    base = fs.realpathSync(path.resolve(realRoot, c.path, c.folder));
+  } catch { return null; }
+  if (!inside(realRoot, base) || !fs.statSync(base).isDirectory()) return null;
+  const state = { failed: null };
+  // readConsumer calls fetchFile(repo, `${folder}/${name}`); repo carries the real root.
+  const fetchFile = (_root, file) => {
+    try {
+      const full = path.resolve(realRoot, c.path, file);
+      const real = fs.realpathSync(full);
+      if (!inside(realRoot, real)) throw new Error('outside the root');
+      return fs.readFileSync(real);
+    } catch (e) {
+      state.failed = state.failed ?? `${c.path}/${file} (${e.code || e.message})`;
+      throw e;
+    }
+  };
+  return { fetchFile, state, realRoot };
 }
 
 // opts (all optional, for tests): fetchFile, out, err, consumers, changelog, kitVersion.
@@ -81,13 +97,13 @@ async function run(argv, opts) {
   let exit = 0;
   for (const c of chosen) {
     if (rootDir) {
-      const base = consumerBase(rootDir, c);
-      if (!base) {
-        out(`${c.name}\tunknown\tnot read: ${typeof c.path === 'string' && c.path ? `no ${c.path}/${c.folder} under ${rootDir}` : 'no path in consumers.json, so it is not in this tree'} (kit ${kitVersion})`);
+      const reader = diskReader(rootDir, c);
+      if (!reader) {
+        out(`${c.name}\tunknown\tnot read: ${typeof c.path === 'string' && c.path ? `no ${c.path}/${c.folder} inside ${rootDir}` : 'no path in consumers.json, so it is not in this tree'} (kit ${kitVersion})`);
         continue;
       }
-      const disk = await readConsumer({ repo: base, folder: c.folder }, diskFetchFile);
-      if (disk.unreachable) { out(`${c.name}\tunknown\tnot read: a file under ${c.path}/${c.folder} could not be read (kit ${kitVersion})`); continue; }
+      const disk = await readConsumer({ repo: reader.realRoot, folder: c.folder }, reader.fetchFile);
+      if (disk.unreachable || reader.state.failed) { out(`${c.name}\tunknown\tnot read: ${reader.state.failed ?? 'a file'} is absent or unreadable (kit ${kitVersion})`); continue; }
       const r = classifyCopy({ ...disk, kitVersion, kit: c.kit, name: c.name }, changelog);
       out(`${c.name}\t${r.state}\t${r.line}`);
       exit = Math.max(exit, r.exit);

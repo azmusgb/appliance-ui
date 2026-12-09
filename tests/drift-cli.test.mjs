@@ -153,7 +153,7 @@ test('drift with --root: a failed disk read is unknown, never ok or empty', asyn
   try {
     const r = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: rooted, fetchFile: neverFetch });
     assert.equal(r.code, 0);
-    assert.match(r.text, /alpha\tunknown/);
+    assert.match(r.text, /^alpha\tunknown\tnot read: apps\/alpha\/ui\/VERSION/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -168,8 +168,50 @@ test('drift with --root rejects a missing dir argument and a path that escapes t
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('drift without --root is unchanged: a consumer with a path still reads through fetchFile', async () => {
-  const r = await run({ 'o/alpha': clean }, ['--only', 'alpha'], { consumers: rooted });
-  assert.equal(r.code, 0);
-  assert.match(r.text, /alpha\tcurrent/);
+test('drift with --root: folder present but VERSION absent, or a listed file absent, is unknown (exit 0)', async () => {
+  const dir = tree({ 'apps/alpha/ui/other': 'z' });
+  try {
+    const r = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: rooted, fetchFile: neverFetch });
+    assert.equal(r.code, 0);
+    assert.match(r.text, /^alpha\tunknown\tnot read: apps\/alpha\/ui\/VERSION/);
+    fs.writeFileSync(path.join(dir, 'apps/alpha/ui/VERSION'), version('2.10.0', { 'gone.css': 'x' }));
+    const m = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: rooted, fetchFile: neverFetch });
+    assert.equal(m.code, 0);
+    assert.match(m.text, /^alpha\tunknown\tnot read: apps\/alpha\/ui\/gone\.css/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('drift with --root: a symlink out of the root, a traversing folder and an absolute path are unknown', async () => {
+  const outside = tree({ 'ui/VERSION': version('2.10.0', { 'a.css': 'x' }), 'ui/a.css': 'x' });
+  const dir = tree({ 'apps/alpha/keep': 'k' });
+  try {
+    fs.symlinkSync(path.join(outside, 'ui'), path.join(dir, 'apps/alpha/link'));
+    const cases = [
+      { ...rooted[0], folder: 'link' },
+      { ...rooted[0], folder: `../../../${path.basename(outside)}/ui` },
+      { ...rooted[0], path: outside, folder: 'ui' },
+    ];
+    for (const c of cases) {
+      const r = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: [c], fetchFile: neverFetch });
+      assert.equal(r.code, 0);
+      assert.match(r.text, /^alpha\tunknown\t/);
+    }
+    // a file inside a real folder that is a symlink out of the root
+    fs.mkdirSync(path.join(dir, 'apps/alpha/ui'));
+    fs.writeFileSync(path.join(dir, 'apps/alpha/ui/VERSION'), version('2.10.0', { 'a.css': 'x' }));
+    fs.symlinkSync(path.join(outside, 'ui/a.css'), path.join(dir, 'apps/alpha/ui/a.css'));
+    const r = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: rooted, fetchFile: neverFetch });
+    assert.equal(r.code, 0);
+    assert.match(r.text, /^alpha\tunknown\tnot read: apps\/alpha\/ui\/a\.css/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(outside, { recursive: true, force: true }); }
+});
+
+test('drift without --root is unchanged: exact lines and exit code through the injected reader', async () => {
+  const seen = [];
+  const reader = async (repo, file) => { seen.push(`${repo}:${file}`); return stub({ 'o/alpha': { ...clean, 'ui/a.css': 'edited' } })(repo, file); };
+  const r = await run({}, [], { consumers: rooted.slice(0, 1), fetchFile: reader });
+  assert.equal(r.code, 1);
+  assert.deepEqual(seen, ['o/alpha:ui/VERSION', 'o/alpha:ui/a.css']);
+  assert.match(r.text, /^alpha\tmodified\t.*a\.css.*$/);
+  assert.equal(r.text.split('\n').length, 1);
 });
