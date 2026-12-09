@@ -215,3 +215,18 @@ test('drift without --root is unchanged: exact lines and exit code through the i
   assert.match(r.text, /^alpha\tmodified\t.*a\.css.*$/);
   assert.equal(r.text.split('\n').length, 1);
 });
+
+test('drift with --root: a folder or path that steps ".." into a sibling consumer is unknown', async () => {
+  const dir = tree({
+    'a/x': 'x',
+    'b/kit/VERSION': version('2.10.0', { 'a.css': 'x' }), 'b/kit/a.css': 'x',
+  });
+  try {
+    for (const c of [{ ...rooted[0], path: 'a', folder: '../b/kit' }, { ...rooted[0], path: 'a/../b', folder: 'kit' }]) {
+      const r = await run({}, ['--root', dir, '--only', 'alpha'], { consumers: [c], fetchFile: neverFetch });
+      assert.equal(r.code, 0);
+      assert.match(r.text, /^alpha\tunknown\t/);
+      assert.doesNotMatch(r.text, /current/);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

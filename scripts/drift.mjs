@@ -6,6 +6,7 @@
 // --root: a consumer's consumers.json entry carries "path", its folder relative to <dir> (in the one-repo layout:
 // pi-hub apps/pi-hub, LocalAI apps/LocalAI, print-lab apps/print-lab). A consumer with no "path" (the firmware repo),
 // a missing folder or an unreadable file is reported unknown and does not fail the check (exit 0).
+// A file that is present but empty or malformed (VERSION) is still unknown-copy, exit 1, exactly as in GitHub mode.
 // Exit 2 for anything the kit side cannot read (CHANGELOG.md, consumers.json, tokens.json); a malformed kit version is 1.
 // Exit 1 for a modified copy, a missing or malformed VERSION, or a copy behind across a release that needs a change.
 import fs from 'node:fs';
@@ -42,19 +43,21 @@ const inside = (dir, target) => {
 function diskReader(rootDir, c) {
   if (typeof c.path !== 'string' || !c.path || typeof c.folder !== 'string' || !c.folder) return null;
   if (path.isAbsolute(c.path) || path.isAbsolute(c.folder)) return null;
-  let realRoot, base;
+  if ([c.path, c.folder].some(v => v.split(/[\\/]/).includes('..'))) return null;
+  let realRoot, realPath, base;
   try {
     realRoot = fs.realpathSync(rootDir);
-    base = fs.realpathSync(path.resolve(realRoot, c.path, c.folder));
+    realPath = fs.realpathSync(path.resolve(realRoot, c.path));
+    base = fs.realpathSync(path.resolve(realPath, c.folder));
   } catch { return null; }
-  if (!inside(realRoot, base) || !fs.statSync(base).isDirectory()) return null;
+  if (!inside(realRoot, realPath) || !inside(realPath, base) || !fs.statSync(base).isDirectory()) return null;
   const state = { failed: null };
   // readConsumer calls fetchFile(repo, `${folder}/${name}`); repo carries the real root.
   const fetchFile = (_root, file) => {
     try {
-      const full = path.resolve(realRoot, c.path, file);
+      const full = path.resolve(realPath, file);
       const real = fs.realpathSync(full);
-      if (!inside(realRoot, real)) throw new Error('outside the root');
+      if (!inside(realPath, real)) throw new Error('outside the root');
       return fs.readFileSync(real);
     } catch (e) {
       state.failed = state.failed ?? `${c.path}/${file} (${e.code || e.message})`;
